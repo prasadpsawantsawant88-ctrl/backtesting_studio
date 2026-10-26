@@ -1,0 +1,632 @@
+[
+ {
+  "symbol": "HDFCBANK.NS",
+  "name": "HDFC Bank",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Banking",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "ICICIBANK.NS",
+  "name": "ICICI Bank",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Banking",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "SBIN.NS",
+  "name": "State Bank of India",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Banking",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "AXISBANK.NS",
+  "name": "Axis Bank",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Banking",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "KOTAKBANK.NS",
+  "name": "Kotak Mahindra Bank",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Banking",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "INDUSINDBK.NS",
+  "name": "IndusInd Bank",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Banking",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "TCS.NS",
+  "name": "TCS",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Information Technology",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "INFY.NS",
+  "name": "Infosys",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Information Technology",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "HCLTECH.NS",
+  "name": "HCL Technologies",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Information Technology",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "WIPRO.NS",
+  "name": "Wipro",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Information Technology",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "TECHM.NS",
+  "name": "Tech Mahindra",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Information Technology",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "TATASTEEL.NS",
+  "name": "Tata Steel",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Metals",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "JSWSTEEL.NS",
+  "name": "JSW Steel",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Metals",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "HINDALCO.NS",
+  "name": "Hindalco Industries",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Metals",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "VEDL.NS",
+  "name": "Vedanta",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Metals",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "JINDALSTEL.NS",
+  "name": "Jindal Steel & Power",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Metals",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "NMDC.NS",
+  "name": "NMDC",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Metals",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "MARUTI.NS",
+  "name": "Maruti Suzuki",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Automobiles",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "M&M.NS",
+  "name": "Mahindra & Mahindra",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Automobiles",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "HEROMOTOCO.NS",
+  "name": "Hero MotoCorp",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Automobiles",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "EICHERMOT.NS",
+  "name": "Eicher Motors",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Automobiles",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "TVSMOTOR.NS",
+  "name": "TVS Motor",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Automobiles",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "RELIANCE.NS",
+  "name": "Reliance Industries",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Energy",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "ONGC.NS",
+  "name": "ONGC",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Energy",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "NTPC.NS",
+  "name": "NTPC",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Energy",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "POWERGRID.NS",
+  "name": "Power Grid Corporation",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Energy",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "COALINDIA.NS",
+  "name": "Coal India",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Energy",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "BPCL.NS",
+  "name": "BPCL",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Energy",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "SUNPHARMA.NS",
+  "name": "Sun Pharma",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Pharmaceuticals",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "DRREDDY.NS",
+  "name": "Dr. Reddy's Laboratories",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Pharmaceuticals",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "CIPLA.NS",
+  "name": "Cipla",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Pharmaceuticals",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "DIVISLAB.NS",
+  "name": "Divi's Laboratories",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Pharmaceuticals",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "LUPIN.NS",
+  "name": "Lupin",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Pharmaceuticals",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "AUROPHARMA.NS",
+  "name": "Aurobindo Pharma",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Pharmaceuticals",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "DLF.NS",
+  "name": "DLF",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Real Estate",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "GODREJPROP.NS",
+  "name": "Godrej Properties",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Real Estate",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "LODHA.NS",
+  "name": "Macrotech Developers",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Real Estate",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "OBEROIRLTY.NS",
+  "name": "Oberoi Realty",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Real Estate",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "PRESTIGE.NS",
+  "name": "Prestige Estates",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Real Estate",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "PHOENIXLTD.NS",
+  "name": "The Phoenix Mills",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Real Estate",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "HINDUNILVR.NS",
+  "name": "Hindustan Unilever",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "FMCG",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "ITC.NS",
+  "name": "ITC",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "FMCG",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "NESTLEIND.NS",
+  "name": "Nestle India",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "FMCG",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "BRITANNIA.NS",
+  "name": "Britannia Industries",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "FMCG",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "DABUR.NS",
+  "name": "Dabur India",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "FMCG",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "MARICO.NS",
+  "name": "Marico",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "FMCG",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "LTM.NS",
+  "name": "LTM Limited (formerly LTIMindtree)",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Information Technology",
+  "market": "India",
+  "tradable": true,
+  "note": "History starts at the LTIMindtree merger; shorter than 10 years."
+ },
+ {
+  "symbol": "TMPV.NS",
+  "name": "Tata Motors Passenger Vehicles",
+  "exchange": "NSE",
+  "type": "stock",
+  "sector": "Automobiles",
+  "market": "India",
+  "tradable": true,
+  "note": "Post-demerger history only (Oct 2025 onward); do not expect long history."
+ },
+ {
+  "symbol": "^NSEI",
+  "name": "Nifty 50",
+  "exchange": "NSE",
+  "type": "index",
+  "sector": "Broad market",
+  "market": "India",
+  "tradable": false,
+  "note": "Index: a benchmark, not directly tradable."
+ },
+ {
+  "symbol": "^NSEBANK",
+  "name": "Nifty Bank",
+  "exchange": "NSE",
+  "type": "index",
+  "sector": "Banking",
+  "market": "India",
+  "tradable": false,
+  "note": "Index: a benchmark, not directly tradable."
+ },
+ {
+  "symbol": "^CNXIT",
+  "name": "Nifty IT",
+  "exchange": "NSE",
+  "type": "index",
+  "sector": "Information Technology",
+  "market": "India",
+  "tradable": false,
+  "note": "Index: a benchmark, not directly tradable."
+ },
+ {
+  "symbol": "^BSESN",
+  "name": "BSE Sensex",
+  "exchange": "BSE",
+  "type": "index",
+  "sector": "Broad market",
+  "market": "India",
+  "tradable": false,
+  "note": "Index: a benchmark, not directly tradable."
+ },
+ {
+  "symbol": "NIFTYBEES.NS",
+  "name": "Nippon India ETF Nifty 50 BeES",
+  "exchange": "NSE",
+  "type": "etf",
+  "sector": "Broad market",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "BANKBEES.NS",
+  "name": "Nippon India ETF Nifty Bank BeES",
+  "exchange": "NSE",
+  "type": "etf",
+  "sector": "Banking",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "ITBEES.NS",
+  "name": "Nippon India ETF Nifty IT",
+  "exchange": "NSE",
+  "type": "etf",
+  "sector": "Information Technology",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "GOLDBEES.NS",
+  "name": "Nippon India Gold ETF",
+  "exchange": "NSE",
+  "type": "commodity_etf",
+  "sector": "Commodities",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "SILVERBEES.NS",
+  "name": "Nippon India Silver ETF",
+  "exchange": "NSE",
+  "type": "commodity_etf",
+  "sector": "Commodities",
+  "market": "India",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "AAPL",
+  "name": "Apple",
+  "exchange": "NASDAQ",
+  "type": "stock",
+  "sector": "Technology",
+  "market": "US",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "MSFT",
+  "name": "Microsoft",
+  "exchange": "NASDAQ",
+  "type": "stock",
+  "sector": "Technology",
+  "market": "US",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "^GSPC",
+  "name": "S&P 500",
+  "exchange": "NYSE",
+  "type": "index",
+  "sector": "Broad market",
+  "market": "US",
+  "tradable": false,
+  "note": "Index: a benchmark, not directly tradable."
+ },
+ {
+  "symbol": "SPY",
+  "name": "SPDR S&P 500 ETF",
+  "exchange": "NYSE",
+  "type": "etf",
+  "sector": "Broad market",
+  "market": "US",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "GLD",
+  "name": "SPDR Gold Shares",
+  "exchange": "NYSE",
+  "type": "commodity_etf",
+  "sector": "Commodities",
+  "market": "US",
+  "tradable": true,
+  "note": ""
+ },
+ {
+  "symbol": "GC=F",
+  "name": "Gold futures (continuous)",
+  "exchange": "COMEX",
+  "type": "commodity",
+  "sector": "Commodities",
+  "market": "Global",
+  "tradable": false,
+  "note": "Continuous futures series: roll adjustments make it a research series, not a tradable price."
+ }
+]

@@ -1,0 +1,8 @@
+node_modules/
+frontend/out/
+frontend/.next/
+cache/
+outputs/
+*.db
+__pycache__/
+.pytest_cache/
