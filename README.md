@@ -35,6 +35,13 @@ If a provider fails, the run fails with the reason. Nothing is substituted silen
 - Reports (PDF, Excel, CSV, JSON, HTML) are generated from the stored result, so they always match the screen.
 - Native `backtesting.py` statistics are shown unmodified; derived analytics are labelled separately.
 
+## Strategy builder and charts
+
+- 60 indicators, including VWAP (session VWAP on intraday bars, rolling N-bar VWAP on daily), ADX/DI, Supertrend, Donchian, Keltner, MFI, Aroon, Williams %R, HMA/DEMA/TEMA and more.
+- 20 one-click rule templates, "rising/falling for N bars" conditions, trailing stop and re-entry cooldown.
+- "Preview on chart" in the builder runs the rules once on the chosen data and marks every buy and sell, without saving anything.
+- Results > Equity curve > Price and trades: Candles / OHLC / Line, Buy and Sell markers at the exact fill bar and price, entry-to-exit lines (green win, red loss), indicator overlays, RSI/MACD-style panels, volume, and a jump-to-trade picker.
+
 ## What is and is not built
 
 Built (Phase 1): asset search and data-quality panel, 5-step wizard, no-code builder with nested AND/OR/NOT rules and plain-English preview,

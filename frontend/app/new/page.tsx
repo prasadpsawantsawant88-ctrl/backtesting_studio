@@ -19,6 +19,8 @@ export default function Wizard() {
   const [found, setFound] = useState<{ results: Asset[]; facets: any; live_error?: string } | null>(null);
   const [quality, setQuality] = useState<any>(null); const [qLoading, setQLoading] = useState(false); const [qError, setQError] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState(false);
+  const [saved, setSaved] = useState<any[]>([]);
+  useEffect(() => { api('/api/strategies').then(setSaved).catch(() => {}); }, []);
   const [job, setJob] = useState<{ id: string; progress: number; message: string; status: string } | null>(null);
   const [runError, setRunError] = useState<string | null>(null); const started = useRef(0); const [elapsed, setElapsed] = useState(0);
 
@@ -90,7 +92,9 @@ export default function Wizard() {
 
         {cur === 'strategy' && <>
           <Section title="Choose a strategy" right={<Link href="/builder/" className="text-primary underline text-base13">Open strategy builder</Link>} />
-          <p className="text-body">Current: <strong>{strategy.name}</strong>{strategy.preset ? ` (preset: ${strategy.preset})` : ' (custom)'}. Pick a preset to start from, or edit rules in the builder.</p>
+          <p className="text-body">Current: <strong>{strategy.name}</strong>{strategy.preset ? ` (unchanged preset: ${strategy.preset})` : ' (your own rules)'}. Backtests use exactly the rules shown in the builder. Pick a saved strategy or a preset below, or edit the rules in the builder.</p>
+          {saved.length > 0 && <div><h3 className="font-semibold mb-2">Your saved strategies</h3><div className="flex flex-wrap gap-2">{saved.map(sv => (
+            <Button key={sv.id} onClick={async () => { try { const r = await api(`/api/strategies/${sv.id}`); setStrategy(s => ({ ...r.definition, instrument: r.definition.instrument || s.instrument, benchmark: r.definition.benchmark ?? s.benchmark })); toast(`Loaded ${sv.name} v${sv.version}.`); } catch (e: any) { toast(e.message, 'error'); } }}>{sv.name} v{sv.version}</Button>))}</div></div>}
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {presets.map(p => (
               <button key={p.id} onClick={() => app.loadPreset(p.id).then(() => toast(`Loaded ${p.name}.`)).catch(e => toast(e.message, 'error'))}

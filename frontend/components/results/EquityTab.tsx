@@ -1,6 +1,7 @@
 'use client';
 import { useMemo, useState } from 'react';
 import { Plot, ChartFrame, lineTrace, useTokens } from '../Plot';
+import { PriceChart } from '../PriceChart';
 import { LegendChip, Chip, Banner } from '../ui';
 import { inr, ratio } from '@/lib/format';
 import type { Result, Run } from '@/lib/types';
@@ -40,29 +41,6 @@ export function EquityChart({ result, run, height = 321 }: { result: Result; run
   );
 }
 
-function PriceChart({ run }: { run: Run }) {
-  const t = useTokens();
-  const data = useMemo(() => {
-    if (!t.grid) return [];
-    const p = run.price; const x = p.map((r: any) => r.date.slice(0, 10));
-    const base: any = p.length <= 1500
-      ? { type: 'candlestick', x, open: p.map((r: any) => r.open), high: p.map((r: any) => r.high), low: p.map((r: any) => r.low), close: p.map((r: any) => r.close), increasing: { line: { color: t.gain } }, decreasing: { line: { color: t.loss } }, name: 'Price' }
-      : lineTrace(x, p.map((r: any) => r.close), t['teal-line'], { name: 'Close' });
-    const L = run.trades.filter(tr => tr.Side === 'Long'), S = run.trades.filter(tr => tr.Side === 'Short');
-    const mk = (ts: typeof run.trades, which: 'in' | 'out', hollow: boolean) => ({
-      type: 'scatter', mode: 'markers', x: ts.map(tr => (which === 'in' ? tr.EntryTime : tr.ExitTime).slice(0, 10)), y: ts.map(tr => (which === 'in' ? tr.EntryPrice : tr.ExitPrice)),
-      marker: { symbol: which === 'in' ? (hollow ? 'triangle-down-open' : 'triangle-up') : hollow ? 'triangle-up-open' : 'triangle-down', size: 11, color: which === 'in' ? t.gain : t.loss, line: { width: 1.5, color: which === 'in' ? t.gain : t.loss } },
-      name: `${hollow ? 'Short' : 'Long'} ${which === 'in' ? 'entry' : 'exit'}`,
-      text: ts.map(tr => `${which === 'in' ? 'Fill' : 'Fill'} ${tr.Side.toLowerCase()} ${which === 'in' ? 'entry' : 'exit'} at ${(which === 'in' ? tr.EntryPrice : tr.ExitPrice).toFixed(2)}<br>Size ${Math.abs(tr.Size)}<br>Net P&L ${inr(tr.NetPnL)}`),
-      hovertemplate: '%{text}<extra></extra>',
-    });
-    return [base, mk(L, 'in', false), mk(L, 'out', false), ...(S.length ? [mk(S, 'in', true), mk(S, 'out', true)] : [])];
-  }, [t, run]);
-  return <ChartFrame columns={['Date', 'Open', 'High', 'Low', 'Close']} rows={run.price.map((r: any) => [r.date.slice(0, 10), r.open.toFixed(2), r.high.toFixed(2), r.low.toFixed(2), r.close.toFixed(2)])} caption="Price data">
-    <Plot data={data} height={380} layout={{ xaxis: { rangeslider: { visible: false } }, hovermode: 'closest', yaxis: { tickprefix: '' }, showlegend: true, legend: { orientation: 'h', y: 1.1, font: { size: 11 } } }} />
-  </ChartFrame>;
-}
-
 export function EquityTab({ result, run }: { result: Result; run: Run }) {
   const [sub, setSub] = useState('equity');
   const url = `/api/reports/${result.id}/download?format=html&run=${run.label}`;
@@ -78,7 +56,7 @@ export function EquityTab({ result, run }: { result: Result; run: Run }) {
         <EquityChart result={result} run={run} />
         <p className="text-chip text-muted mt-3">Peak equity {inr(run.native_stats['Equity Peak [$]'])}. Strategy {ratio(m.total_return_pct)}% return vs executable buy and hold {ratio(m.buy_hold_return_executable_pct)}% with the same costs. Dots mark trade exits.</p>
       </>}
-      {sub === 'price' && <PriceChart run={run} />}
+      {sub === 'price' && <PriceChart run={run as any} />}
       {sub === 'native' && (run.native_html_path ? <iframe title="Native backtesting.py chart" src={url} className="w-full h-[640px] border border-line bg-white" /> : <Banner kind="warn">The native interactive chart was not generated for this run. {run.notes.find(n => n.includes('Native')) ?? ''}</Banner>)}
     </div>
   );

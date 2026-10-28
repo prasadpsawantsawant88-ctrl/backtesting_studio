@@ -139,6 +139,19 @@ def list_strategies():
     return database.list_strategies()
 
 
+@app.post("/api/strategies/preview")
+def preview(body: dict = Body(...)):
+    """Run the strategy once on the chosen data and return price, indicators and every buy/sell point. Not saved."""
+    from .backtest_service import preview_backtest
+    from .backtest_engine import BacktestError
+    if len(json.dumps(body)) > 200_000:
+        raise HTTPException(413, "Request too large.")
+    try:
+        return preview_backtest(body)
+    except BacktestError as exc:
+        raise HTTPException(422, str(exc))
+
+
 @app.get("/api/strategies/{sid}")
 def get_strategy(sid: int):
     s = database.get_strategy(sid)

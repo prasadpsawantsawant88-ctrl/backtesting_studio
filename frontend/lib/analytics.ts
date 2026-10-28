@@ -2,9 +2,9 @@
 import type { Run, Trade } from './types';
 
 export const EXIT_LABELS: Record<string, string> = {
-  exit_rule: 'Exit rule', stop_loss: 'Stop-loss', take_profit: 'Take-profit', max_holding_bars: 'Holding limit', open_at_end_closed_by_engine: 'End of test',
+  exit_rule: 'Exit rule', stop_loss: 'Stop-loss', trailing_stop: 'Trailing stop', take_profit: 'Take-profit', max_holding_bars: 'Holding limit', open_at_end_closed_by_engine: 'End of test',
 };
-export const EXIT_ORDER = ['exit_rule', 'stop_loss', 'take_profit', 'max_holding_bars', 'open_at_end_closed_by_engine'];
+export const EXIT_ORDER = ['exit_rule', 'stop_loss', 'trailing_stop', 'take_profit', 'max_holding_bars', 'open_at_end_closed_by_engine'];
 
 export function days(d: string): number {
   const m = /^(\d+) days?(?: (\d+):(\d+):(\d+))?/.exec(d); if (!m) return 0;

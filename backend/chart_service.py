@@ -1,6 +1,12 @@
 """Charts: the interactive backtesting.py HTML chart plus plain data series for the web UI."""
 from pathlib import Path
 
+import numpy as np
+
+from .indicators import CATALOG, PRICE_FIELDS, compute_indicator
+from .metrics_service import jsonable
+from .strategy_schema import walk_conditions
+
 
 def save_native_plot(bt, path):
     """Save backtesting.py's own interactive Bokeh chart. Returns the path or None with a reason."""
@@ -24,3 +30,48 @@ def monthly_heatmap(monthly):
         y, m = row["period"][:4], int(row["period"][5:7])
         grid.setdefault(y, {})[m] = row["return_pct"]
     return grid
+
+
+# Indicators that share one sub-panel, and reference lines drawn on a panel.
+PANEL_FAMILY = {"macd_line": "MACD", "macd_signal": "MACD", "macd_hist": "MACD", "stoch_k": "Stochastic", "stoch_d": "Stochastic",
+                "adx": "ADX / DI", "plus_di": "ADX / DI", "minus_di": "ADX / DI", "aroon_up": "Aroon", "aroon_down": "Aroon"}
+PANEL_LEVELS = {"RSI": [30, 70], "Stochastic": [20, 80], "williams_r": [-80, -20], "mfi": [20, 80], "ADX / DI": [25], "cci": [-100, 100], "stoch_rsi": [20, 80]}
+
+
+def _label(name, params):
+    vals = ",".join(f"{v:g}" for v in params.values())
+    return f"{name.upper() if len(name) <= 5 else name}({vals})" if vals else name
+
+
+def indicator_layers(strat, history, benchmark, s_idx, e_idx, max_overlays=8, max_panels=3):
+    """Every indicator the rules use, calculated on history up to the window end and cut to the window.
+    Price-scale indicators become chart overlays; the rest become sub-panels (RSI, MACD ...)."""
+    groups = [strat.get("entry_rules"), strat.get("exit_rules"), strat.get("short_entry_rules"), strat.get("short_exit_rules")]
+    seen, overlays, panels = set(), [], {}
+    visible = history.iloc[:e_idx]
+    dates = [str(d) for d in history.index[s_idx:e_idx]]
+    for g in groups:
+        for cond, _ in (walk_conditions(g) if g else []):
+            for side in ("left", "right"):
+                op = cond.get(side) or {}
+                name = op.get("ind")
+                if not name or name in PRICE_FIELDS or name == "volume" or name not in CATALOG:
+                    continue
+                params = {**CATALOG[name]["params"], **(op.get("params") or {})}
+                key = (name, tuple(sorted(params.items())))
+                if key in seen:
+                    continue
+                seen.add(key)
+                try:
+                    y = compute_indicator(visible, name, params, benchmark).replace([np.inf, -np.inf], np.nan).iloc[s_idx:e_idx]
+                except Exception:      # a chart layer must never break a finished run
+                    continue
+                series = {"name": name, "label": _label(name, params), "y": [None if np.isnan(v) else float(v) for v in y.to_numpy()]}
+                if CATALOG[name].get("overlay"):
+                    if len(overlays) < max_overlays:
+                        overlays.append(series)
+                else:
+                    fam = PANEL_FAMILY.get(name) or ("RSI" if name == "rsi" else name)
+                    title = fam if fam in PANEL_FAMILY.values() or fam == "RSI" else _label(name, params)
+                    panels.setdefault(title, {"title": title, "levels": PANEL_LEVELS.get(fam) or PANEL_LEVELS.get(name) or [], "series": []})["series"].append(series)
+    return overlays, list(panels.values())[:max_panels]

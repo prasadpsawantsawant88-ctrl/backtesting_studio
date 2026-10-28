@@ -1,7 +1,8 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { Banner, Button, Card, Field, Input, Section, Select, Tabs } from '@/components/ui';
+import { Banner, Button, Card, Field, Input, Section, Select, Skeleton, SyntheticRibbon, Tabs } from '@/components/ui';
+import { PriceChart } from '@/components/PriceChart';
 import { RuleBuilder } from '@/components/RuleBuilder';
 import { api } from '@/lib/api';
 import { useApp } from '@/lib/state';
@@ -10,7 +11,8 @@ const GROUPS = [['entry_rules', 'Entry'], ['exit_rules', 'Exit'], ['short_entry_
 const emptyGroup = (logic: string) => ({ logic, conditions: [] });
 
 export default function Builder() {
-  const { strategy, setStrategy, ready, toast } = useApp();
+  const { strategy, setStrategy, ready, toast, data, setData } = useApp();
+  const [preview, setPreview] = useState<any>(null); const [pvLoading, setPvLoading] = useState(false); const [pvError, setPvError] = useState<string | null>(null);
   const [tab, setTab] = useState('entry_rules');
   const [check, setCheck] = useState<any>(null);
   const [showJson, setShowJson] = useState(false);
@@ -35,6 +37,11 @@ export default function Builder() {
     return { rowErrors: rows, generalErrors: general };
   }, [check]);
 
+  const runPreview = async () => {
+    setPvLoading(true); setPvError(null);
+    try { setPreview(await api('/api/strategies/preview', { method: 'POST', body: { strategy, data: { ...data, refresh: false } } })); }
+    catch (e: any) { setPvError(e.message); setPreview(null); } finally { setPvLoading(false); }
+  };
   if (!ready || !strategy.entry_rules) return <p className="p-6 text-body">Loading…</p>;
   const tabs = GROUPS.filter(([k]) => long_short || !k.startsWith('short')).map(([id, label]) => ({ id, label }));
   const group = strategy[tab] ?? emptyGroup(tab.includes('exit') ? 'OR' : 'AND');
@@ -56,7 +63,7 @@ export default function Builder() {
           <div>
             <Section title={`${tabs.find(t => t.id === tab)?.label} rules`} />
             {tab === 'exit_rules' && <p className="text-chip text-muted mb-2">If an entry and an exit rule are true on the same bar, the exit wins. Stop-loss and take-profit below also close the trade.</p>}
-            <RuleBuilder group={group} isEntry={tab.includes('entry')} errors={rowErrors[tab] ?? {}} onChange={g => setStrategy(s => ({ ...s, [tab]: g }))} />
+            <RuleBuilder group={group} isEntry={tab.includes('entry')} errors={rowErrors[tab] ?? {}} onChange={g => setStrategy(s => ({ ...s, [tab]: g, preset: null }))} />
           </div>
           <div>
             <Section title="Position size, risk limits and costs" />
@@ -70,6 +77,8 @@ export default function Builder() {
               <Field label="Maximum holding"><Input type="number" suffix="bars" value={strategy.risk?.max_holding_bars ?? ''} onChange={e => setNested('risk', { max_holding_bars: num(e.target.value) })} /></Field>
               <Field label="Commission per side"><Input type="number" step="any" suffix="%" value={+(((strategy.costs?.commission_rate ?? 0) * 100).toFixed(4))} onChange={e => setNested('costs', { commission_rate: +e.target.value / 100 })} /></Field>
               <Field label="Slippage per side"><Input type="number" step="any" suffix="%" value={+(((strategy.costs?.slippage_rate ?? 0) * 100).toFixed(4))} onChange={e => setNested('costs', { slippage_rate: +e.target.value / 100 })} /></Field>
+              <Field label="Trailing stop" helper="Follows the best price since entry; never loosens."><Input type="number" step="any" suffix="%" value={strategy.risk?.trailing_stop_pct ?? ''} onChange={e => setNested('risk', { trailing_stop_pct: num(e.target.value) })} /></Field>
+              <Field label="Cooldown after a trade" helper="Bars to wait before re-entering."><Input type="number" min={1} suffix="bars" value={strategy.risk?.cooldown_bars ?? ''} onChange={e => setNested('risk', { cooldown_bars: num(e.target.value) })} /></Field>
               <Field label="Leverage" helper="1 means none."><Input type="number" min={1} step="any" value={strategy.leverage ?? 1} onChange={e => set({ leverage: +e.target.value })} /></Field>
             </div>
           </div>
@@ -90,6 +99,30 @@ export default function Builder() {
           </div>
           {showJson && <pre className="font-mono text-code bg-canvas border border-line p-3 overflow-auto max-h-[420px]">{JSON.stringify(strategy, null, 2)}</pre>}
         </aside>
+      </div>
+      <div className="border-t border-line p-4 lg:pl-[22px] lg:pr-[22px] grid gap-3">
+        <Section title="Preview on chart" />
+        <p className="text-chip text-muted -mt-2">Runs this strategy once on the data below and marks every buy and sell. Nothing is saved, and it is a quick look, not a full backtest.</p>
+        <div className="grid sm:grid-cols-[1.2fr_1fr_1fr_1fr_auto] gap-3 items-end">
+          <Field label="Symbol"><Input value={strategy.instrument ?? ''} placeholder="e.g. RELIANCE.NS" onChange={e => set({ instrument: e.target.value.trim() })} /></Field>
+          <Field label="From"><Input type="date" value={data.start} onChange={e => setData({ start: e.target.value })} /></Field>
+          <Field label="To"><Input type="date" value={data.end} onChange={e => setData({ end: e.target.value })} /></Field>
+          <Field label="Data"><Select value={data.provider} onChange={e => setData({ provider: e.target.value })}><option value="yfinance">Yahoo Finance</option><option value="csv">Manual CSV</option><option value="synthetic_demo">Synthetic demo</option></Select></Field>
+          <Button variant="primary" form disabled={!check?.valid || !strategy.instrument || pvLoading} why={!strategy.instrument ? 'Enter a symbol.' : 'Fix the problems listed above first.'} onClick={runPreview}>{pvLoading ? 'Running…' : 'Preview'}</Button>
+        </div>
+        {pvLoading && <Skeleton h={200} />}
+        {pvError && <Banner kind="error" title="Preview failed">{pvError}</Banner>}
+        {preview && !pvLoading && <>
+          {preview.synthetic && <SyntheticRibbon />}
+          <div className="flex flex-wrap gap-x-8 gap-y-2 text-base13 text-body num">
+            <span><strong>{preview.overview.n_trades}</strong> trades</span>
+            <span>Return <strong>{preview.overview.total_return_pct == null ? 'n/a' : preview.overview.total_return_pct.toFixed(2) + '%'}</strong></span>
+            <span>Win rate <strong>{preview.overview.win_rate_pct == null ? 'n/a' : preview.overview.win_rate_pct.toFixed(1) + '%'}</strong></span>
+            <span>Max drawdown <strong>{preview.overview.max_drawdown_pct == null ? 'n/a' : preview.overview.max_drawdown_pct.toFixed(1) + '%'}</strong></span>
+          </div>
+          {[...preview.warnings, ...preview.notes, ...preview.data_quality_warnings].slice(0, 4).map((w: string, i: number) => <Banner key={i} kind="warn">{w}</Banner>)}
+          <PriceChart run={preview} />
+        </>}
       </div>
     </Card>
   );

@@ -13,7 +13,8 @@ SCHEMA_VERSION = "1.0"
 COMPARE_OPS = {"gt": ">", "ge": ">=", "lt": "<", "le": "<=", "eq": "=="}
 CROSS_OPS = {"crosses_above": "crosses above", "crosses_below": "crosses below"}
 PCT_OPS = {"pct_change_gte": "rises by at least", "pct_change_lte": "changes by at most"}
-ALL_OPS = set(COMPARE_OPS) | set(CROSS_OPS) | set(PCT_OPS)
+TREND_OPS = {"rising_for": "has risen for", "falling_for": "has fallen for"}   # right = number of consecutive bars
+ALL_OPS = set(COMPARE_OPS) | set(CROSS_OPS) | set(PCT_OPS) | set(TREND_OPS)
 
 SIZING_METHODS = {"percent_equity", "percent_cash", "fixed_units", "fixed_cash", "risk_per_trade"}
 MAX_PERIOD, MAX_DEPTH, MAX_CONDITIONS = 1000, 4, 50
@@ -57,6 +58,8 @@ class Risk(BaseModel):
     stop_loss_pct: Optional[float] = None
     take_profit_pct: Optional[float] = None
     max_holding_bars: Optional[int] = None
+    trailing_stop_pct: Optional[float] = None   # stop follows the best price since entry, never loosens
+    cooldown_bars: Optional[int] = None         # wait this many bars after a trade closes before a new entry
 
 
 class Costs(BaseModel):
@@ -147,7 +150,13 @@ def _check_condition(c, label, is_entry, errors):
     _check_operand(c.get("left"), f"{label} left", errors)
     if c.get("timeframe") not in (None, "", "1d") and c.get("timeframe"):
         pass  # timeframe equality with the strategy timeframe is checked by the caller
-    if op in COMPARE_OPS or op in CROSS_OPS:
+    if op in TREND_OPS:
+        n = (c.get("right") or {}).get("value")
+        if n is None or (c.get("right") or {}).get("ind") is not None or int(n) != n or not (1 <= n <= 250):
+            errors.append(f"{label}: '{op}' needs a whole number of bars between 1 and 250.")
+        if c.get("reference"):
+            errors.append(f"{label}: 'reference' only applies to percentage-change operators.")
+    elif op in COMPARE_OPS or op in CROSS_OPS:
         _check_operand(c.get("right"), f"{label} right", errors)
         if c.get("reference"):
             errors.append(f"{label}: 'reference' only applies to percentage-change operators.")
@@ -229,6 +238,10 @@ def validate_strategy(raw: dict, benchmark_available: bool = True):
         errors.append("take_profit_pct must be positive.")
     if r.max_holding_bars is not None and r.max_holding_bars < 1:
         errors.append("max_holding_bars must be >= 1.")
+    if r.trailing_stop_pct is not None and not (0 < r.trailing_stop_pct < 100):
+        errors.append("trailing_stop_pct must be between 0 and 100.")
+    if r.cooldown_bars is not None and r.cooldown_bars < 1:
+        errors.append("cooldown_bars must be >= 1.")
 
     groups = {"entry_rules": (strat.entry_rules.model_dump(), True), "exit_rules": (strat.exit_rules.model_dump(), False)}
     if strat.short_entry_rules:
@@ -308,6 +321,9 @@ def _condition_text(c):
         return f"{left} {words} {_operand_text(c['right'])}"
     if op in CROSS_OPS:
         return f"{left} crosses {'above' if op == 'crosses_above' else 'below'} {_operand_text(c['right'])} (event, on the bar of the cross)"
+    if op in TREND_OPS:
+        n = int(c["right"]["value"])
+        return f"{left} {TREND_OPS[op]} {n} bar{'s' if n != 1 else ''} in a row"
     pct = c["right"]["value"]
     ref = c["reference"]
     if ref["type"] == "bars_ago":
@@ -345,6 +361,8 @@ def describe_strategy(strat: StrategyDef) -> str:
         exits.append(f"the stop-loss of {r.stop_loss_pct:g}% below the entry is hit")
     if r.take_profit_pct:
         exits.append(f"the take-profit of {r.take_profit_pct:g}% above the entry is hit")
+    if r.trailing_stop_pct:
+        exits.append(f"the price falls {r.trailing_stop_pct:g}% from its best level since entry (trailing stop)")
     if r.max_holding_bars:
         exits.append(f"the position has been held for {r.max_holding_bars} bars")
     lines.append(("Exit long when " + " OR ".join(exits) + ".") if exits else "No exit rule: positions are held until the end of the test.")
@@ -358,5 +376,7 @@ def describe_strategy(strat: StrategyDef) -> str:
                 "risk_per_trade": f"risking {ps.value:g}% of equity per trade"}.get(ps.method, ps.method)
     lines.append(f"Signals use completed bars; orders fill at the next bar's open. Position size: {size_txt}. "
                  f"Costs: {strat.costs.commission_rate * 100:.3f}% commission and {strat.costs.slippage_rate * 100:.3f}% slippage per side.")
+    if r.cooldown_bars:
+        lines.append(f"After a trade closes, no new entry is taken for {r.cooldown_bars} bar{'s' if r.cooldown_bars != 1 else ''}.")
     lines.append("If an exit and an entry signal occur together, the exit wins; repeated entry signals while in a position are ignored.")
     return " ".join(lines)

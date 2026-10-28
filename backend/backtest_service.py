@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 
 from .backtest_engine import BacktestError, clean_bt_ohlc, run_buy_hold, run_window
-from .chart_service import monthly_heatmap, price_series, save_native_plot
+from .chart_service import indicator_layers, monthly_heatmap, price_series, save_native_plot
 from .data_provider import DataError, load_history
 from .data_validation import data_quality_report
 from .metrics_service import (benchmark_compare, drawdown_episodes, equity_frame, jsonable,
@@ -80,6 +80,7 @@ def _build_run(run, strat, history, benchmark, s_idx, e_idx, out_dir, eval_mode,
     html_path, html_note = save_native_plot(run["bt"], Path(out_dir) / f"native_{run['label']}.html")
     notes = list(run["notes"]) + ([html_note] if html_note else [])
     n_trades = int(native.get("# Trades") or 0)
+    layers = indicator_layers(strat, history, benchmark, s_idx, e_idx)
     return {
         "label": run["label"], "start": str(window.index[0]), "end": str(window.index[-1]), "bars": len(window),
         "overview": _overview(strat, native, bh, window),
@@ -94,6 +95,7 @@ def _build_run(run, strat, history, benchmark, s_idx, e_idx, out_dir, eval_mode,
         "risk": jsonable(risk_analysis(eq, trades, stats, strat["initial_capital"])),
         "cost_sensitivity": _cost_sensitivity(strat, history, benchmark, s_idx, e_idx, cancelled),
         "price": price_series(window),
+        "overlays": layers[0], "panels": layers[1],
         "indicators_used": run["nodes_info"]["indicators_used"], "warmup_bars": run["nodes_info"]["warmup_bars"],
         "engine_counters": run["counters"], "notes": notes,
         "warnings": run_warnings(native, n_trades, eval_mode, quality),
@@ -101,14 +103,14 @@ def _build_run(run, strat, history, benchmark, s_idx, e_idx, out_dir, eval_mode,
     }
 
 
-def execute_backtest(req, backtest_id, out_dir, progress=lambda p, m: None, cancelled=lambda: False):
+def _prepare(req, progress, force_single=False):
     v = validate_strategy(req["strategy"], benchmark_available=bool(req["strategy"].get("benchmark")))
     if not v["valid"]:
         raise BacktestError("Invalid strategy: " + " | ".join(v["errors"]))
     strat = v["strategy"]
     data_cfg = req.get("data", {})
     eval_cfg = req.get("evaluation", {"mode": "single"})
-    eval_mode = eval_cfg.get("mode", "single")
+    eval_mode = "single" if force_single else eval_cfg.get("mode", "single")
     if eval_mode not in EVAL_LABELS:
         raise BacktestError(f"Unknown evaluation mode '{eval_mode}'. Supported now: {sorted(EVAL_LABELS)} (walk-forward comes in a later phase).")
     interval, provider = strat["timeframe"], data_cfg.get("provider", "yfinance")
@@ -145,6 +147,14 @@ def execute_backtest(req, backtest_id, out_dir, progress=lambda p, m: None, canc
     if start and (history.index[s_idx] - pd.Timestamp(start)).days > 7:
         quality["warnings"].append(f"Requested start {start} but the first bar in range is {history.index[s_idx].date()}.")
 
+    return dict(v=v, strat=strat, data_cfg=data_cfg, eval_cfg=eval_cfg, eval_mode=eval_mode, meta=meta, bench_meta=bench_meta,
+                benchmark=benchmark, quality=quality, history=history, s_idx=s_idx, e_idx=e_idx, fetch_start=fetch_start)
+
+
+def execute_backtest(req, backtest_id, out_dir, progress=lambda p, m: None, cancelled=lambda: False):
+    P = _prepare(req, progress)
+    v, strat, data_cfg, eval_cfg, eval_mode, meta, bench_meta = P["v"], P["strat"], P["data_cfg"], P["eval_cfg"], P["eval_mode"], P["meta"], P["bench_meta"]
+    benchmark, quality, history, s_idx, e_idx, fetch_start = P["benchmark"], P["quality"], P["history"], P["s_idx"], P["e_idx"], P["fetch_start"]
     windows = [("full", s_idx, e_idx)] if eval_mode == "single" else split_windows(s_idx, e_idx, eval_cfg.get("train", 0.6), eval_cfg.get("val", 0.2))
     runs = []
     for k, (label, a, b) in enumerate(windows):
@@ -174,3 +184,23 @@ def execute_backtest(req, backtest_id, out_dir, progress=lambda p, m: None, canc
         "runs": runs,
     }
     return jsonable(result)
+
+
+def preview_backtest(req):
+    """Quick single-window run for the strategy builder: price, indicators and every buy/sell point.
+    Nothing is saved, and none of the heavy extras (cost sensitivity, native chart) are computed."""
+    P = _prepare(req, lambda p, m: None, force_single=True)
+    strat, history, s_idx, e_idx = P["strat"], P["history"], P["s_idx"], P["e_idx"]
+    run = run_window(strat, history, P["benchmark"], s_idx, e_idx, "full")
+    native = native_stats_dict(run["stats"])
+    layers = indicator_layers(strat, history, P["benchmark"], s_idx, e_idx)
+    n_trades = int(native.get("# Trades") or 0)
+    return jsonable({
+        "label": "full", "start": str(run["data"].index[0]), "end": str(run["data"].index[-1]), "bars": len(run["data"]),
+        "price": price_series(run["data"]), "overlays": layers[0], "panels": layers[1], "trades": _trades_records(run["trades"]),
+        "overview": {"n_trades": n_trades, "total_return_pct": native.get("Return [%]"), "max_drawdown_pct": native.get("Max. Drawdown [%]"),
+                     "win_rate_pct": native.get("Win Rate [%]")},
+        "notes": run["notes"], "warnings": run_warnings(native, n_trades, "single", P["quality"]),
+        "description": P["v"]["description"], "data_quality_warnings": P["quality"]["warnings"],
+        "synthetic": P["meta"].get("provider") == "synthetic_demo",
+    })

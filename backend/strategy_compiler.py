@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 
 from .indicators import CATALOG, compute_indicator
-from .strategy_schema import COMPARE_OPS, CROSS_OPS, _is_group
+from .strategy_schema import COMPARE_OPS, CROSS_OPS, TREND_OPS, _is_group
 
 Node = namedtuple("Node", ["static", "fn"])
 
@@ -75,6 +75,14 @@ class Compiler:
                     res = (L < R) & (Lp >= Rp)
                 valid = ~(np.isnan(L) | np.isnan(R) | np.isnan(Lp) | np.isnan(Rp))
                 return Node(res & valid, None)
+            if op in TREND_OPS:                      # N consecutive bars each higher (or lower) than the one before
+                k = int(c["right"]["value"])
+                step = (L > self._shift(L, 1)) if op == "rising_for" else (L < self._shift(L, 1))
+                step = step & ~np.isnan(L) & ~np.isnan(self._shift(L, 1))
+                run = np.ones(self.n, dtype=bool)
+                for j in range(k):
+                    run &= self._shift(step.astype(float), j) == 1.0
+                return Node(run, None)
             # percentage change operators
             threshold = float(c["right"]["value"])
             ref = c["reference"]

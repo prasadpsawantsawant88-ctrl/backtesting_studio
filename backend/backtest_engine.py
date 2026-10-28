@@ -86,6 +86,16 @@ def make_strategy_class(strat, nodes, offset, counters):
                     if tp:
                         tr.tp = tp
                     self.pending_anchor = False
+                tsp = risk.get("trailing_stop_pct")
+                if tsp:      # the stop only ever moves in the trade's favour, using bars that are already complete
+                    if side == 1:
+                        level = float(np.max(self.data.High[tr.entry_bar:])) * (1 - tsp / 100.0)
+                        if tr.sl is None or level > tr.sl:
+                            tr.sl = level
+                    else:
+                        level = float(np.min(self.data.Low[tr.entry_bar:])) * (1 + tsp / 100.0)
+                        if tr.sl is None or level < tr.sl:
+                            tr.sl = level
                 state = {"entry_price": tr.entry_price, "side": side, "bars_held": i - tr.entry_bar}
                 exit_node = nodes["exit_long"] if side == 1 else nodes["exit_short"]
                 reason = None
@@ -98,6 +108,9 @@ def make_strategy_class(strat, nodes, offset, counters):
                     self.reasons[i] = reason
                 return  # repeated entry signals while in a position are ignored (no pyramiding)
 
+            cd = risk.get("cooldown_bars")
+            if cd and self.closed_trades and i - self.closed_trades[-1].exit_bar < cd:
+                return
             long_sig = evaluate(nodes["entry_long"], g)
             short_sig = long_short and evaluate(nodes["entry_short"], g)
             if long_sig and short_sig:
@@ -173,6 +186,11 @@ def enrich_trades(stats, bt_data, strat, reasons):
         if why is None:
             if pd.notna(sl) and ((long and r["ExitPrice"] <= sl * (1 + 1e-9)) or (not long and r["ExitPrice"] >= sl * (1 - 1e-9))):
                 why = "stop_loss"
+                tsp, slp = strat["risk"].get("trailing_stop_pct"), strat["risk"].get("stop_loss_pct")
+                if tsp:
+                    initial = r["EntryPrice"] * (1 - (1 if long else -1) * slp / 100.0) if slp else None
+                    if initial is None or abs(sl - initial) > 1e-9 * max(1.0, abs(initial)):
+                        why = "trailing_stop"
             elif pd.notna(tp) and ((long and r["ExitPrice"] >= tp * (1 - 1e-9)) or (not long and r["ExitPrice"] <= tp * (1 + 1e-9))):
                 why = "take_profit"
             else:

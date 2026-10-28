@@ -10,13 +10,40 @@ const MAX_DEPTH = 4;
 const OPS: [string, string][] = [
   ['gt', 'is above'], ['ge', 'is at or above'], ['lt', 'is below'], ['le', 'is at or below'], ['eq', 'equals'],
   ['crosses_above', 'crosses above'], ['crosses_below', 'crosses below'],
+  ['rising_for', 'has risen for N bars in a row'], ['falling_for', 'has fallen for N bars in a row'],
   ['pct_change_gte', 'has changed by at least (%)'], ['pct_change_lte', 'has changed by at most (%), negative = a fall'],
 ];
 const isGroup = (n: any) => n && Array.isArray(n.conditions);
 const isCross = (op: string) => op.startsWith('crosses');
 const isPct = (op: string) => op.startsWith('pct_');
+const isTrend = (op: string) => op.endsWith('_for');
 
 const newCondition = () => ({ left: { ind: 'close', params: {} }, operator: 'gt', right: { ind: 'sma', params: { period: 20 } } });
+const I = (ind: string, params: Record<string, number> = {}) => ({ ind, params });
+const C = (left: any, operator: string, right: any) => ({ left, operator, right });
+/** One-click starting points, in the spirit of other platforms' strategy templates. */
+export const TEMPLATES: { label: string; cond: any }[] = [
+  { label: 'Price is above VWAP', cond: C(I('close'), 'gt', I('vwap', { period: 20 })) },
+  { label: 'Price crosses above VWAP', cond: C(I('close'), 'crosses_above', I('vwap', { period: 20 })) },
+  { label: 'Price crosses below VWAP', cond: C(I('close'), 'crosses_below', I('vwap', { period: 20 })) },
+  { label: 'RSI oversold (below 30)', cond: C(I('rsi', { period: 14 }), 'lt', { value: 30 }) },
+  { label: 'RSI overbought (above 70)', cond: C(I('rsi', { period: 14 }), 'gt', { value: 70 }) },
+  { label: 'Golden cross (SMA 50 over SMA 200)', cond: C(I('sma', { period: 50 }), 'crosses_above', I('sma', { period: 200 })) },
+  { label: 'Death cross (SMA 50 under SMA 200)', cond: C(I('sma', { period: 50 }), 'crosses_below', I('sma', { period: 200 })) },
+  { label: 'MACD crosses above its signal', cond: C(I('macd_line', { fast: 12, slow: 26 }), 'crosses_above', I('macd_signal', { fast: 12, slow: 26, signal: 9 })) },
+  { label: 'MACD crosses below its signal', cond: C(I('macd_line', { fast: 12, slow: 26 }), 'crosses_below', I('macd_signal', { fast: 12, slow: 26, signal: 9 })) },
+  { label: 'Breakout: close above prior 20-bar high', cond: C(I('close'), 'gt', I('rolling_high', { period: 20 })) },
+  { label: 'Breakdown: close below prior 20-bar low', cond: C(I('close'), 'lt', I('rolling_low', { period: 20 })) },
+  { label: 'Close above Supertrend', cond: C(I('close'), 'gt', I('supertrend', { period: 10, mult: 3 })) },
+  { label: 'Close below Supertrend', cond: C(I('close'), 'lt', I('supertrend', { period: 10, mult: 3 })) },
+  { label: 'Trending market (ADX above 25)', cond: C(I('adx', { period: 14 }), 'gt', { value: 25 }) },
+  { label: 'Volume spike (2x its 20-bar average)', cond: C(I('relative_volume', { period: 20 }), 'gt', { value: 2 }) },
+  { label: 'Close below lower Bollinger band', cond: C(I('close'), 'lt', I('bb_lower', { period: 20, mult: 2 })) },
+  { label: 'Close above upper Bollinger band', cond: C(I('close'), 'gt', I('bb_upper', { period: 20, mult: 2 })) },
+  { label: 'Close rising for 3 bars', cond: C(I('close'), 'rising_for', { value: 3 }) },
+  { label: 'Close above Donchian 20 midline', cond: C(I('close'), 'gt', I('donchian_mid', { period: 20 })) },
+  { label: 'Money flow strong (MFI above 60)', cond: C(I('mfi', { period: 14 }), 'gt', { value: 60 }) },
+];
 const newGroup = () => ({ logic: 'AND', conditions: [newCondition()] });
 
 function getAt(root: any, path: Path) { return path.reduce((n, i) => n.conditions[i], root); }
@@ -46,14 +73,17 @@ function GroupView({ root, path, group, onChange, nums, errors, isEntry }: any) 
   const move = (from: number, to: number) => mutateSelf(g => { if (to < 0 || to >= g.conditions.length) return; const [x] = g.conditions.splice(from, 1); g.conditions.splice(to, 0, x); });
   return (
     <div className={cx('border border-line rounded-pill bg-surface', depth > 1 && 'ml-4 mt-2')} style={depth > 1 ? { borderLeft: '3px solid var(--tab-line)' } : undefined}>
-      <div className="flex items-center gap-2 px-3 h-[40px] border-b border-line bg-canvas">
+      <div className="flex flex-wrap items-center gap-2 px-3 py-1 min-h-[40px] border-b border-line bg-canvas">
         <span className="text-base13 text-body">Match</span>
         <Select aria-label="Group logic" className="!w-[190px]" value={group.logic} onChange={e => setLogic(e.target.value)}>
           <option value="AND">all of these (AND)</option><option value="OR">any of these (OR)</option><option value="NOT">none of these (NOT)</option>
         </Select>
         <span className="flex-1" />
-        <Button variant="ghost" onClick={() => mutateSelf(g => g.conditions.push(newCondition()))}>Add condition</Button>
-        <Button variant="ghost" disabled={depth >= MAX_DEPTH} why={`Groups can be nested at most ${MAX_DEPTH} levels deep.`} onClick={() => mutateSelf(g => g.conditions.push(newGroup()))}>Add group</Button>
+        <Select aria-label="Add from a template" className="!w-[190px]" value="" onChange={e => { const tpl = TEMPLATES[+e.target.value]; if (tpl) mutateSelf(g => g.conditions.push(structuredClone(tpl.cond))); }}>
+          <option value="">Add from template…</option>{TEMPLATES.map((tp, i) => <option key={tp.label} value={i}>{tp.label}</option>)}
+        </Select>
+        <Button variant="ghost" className="whitespace-nowrap" onClick={() => mutateSelf(g => g.conditions.push(newCondition()))}>Add condition</Button>
+        <Button variant="ghost" className="whitespace-nowrap" disabled={depth >= MAX_DEPTH} why={`Groups can be nested at most ${MAX_DEPTH} levels deep.`} onClick={() => mutateSelf(g => g.conditions.push(newGroup()))}>Add group</Button>
         {path.length > 0 && <Button variant="ghost" aria-label="Delete group" onClick={() => onChange(edit(root, path, (par, i) => { par.conditions.splice(i, 1); }))}><Icon name="trash" size={14} /></Button>}
       </div>
       <div className="p-2 grid gap-2">
@@ -103,8 +133,9 @@ function ConditionRow({ cond, errs, isEntry, onChange, onDuplicate, onDelete, gr
   const op = cond.operator;
   const setOp = (o: string) => {
     const c = { ...cond, operator: o };
-    if (isPct(o)) { c.right = { value: typeof cond.right?.value === 'number' ? cond.right.value : 5 }; if (!isPct(op)) delete c.reference; }
-    else { delete c.reference; if (isPct(op) || !c.right) c.right = { ind: 'sma', params: { period: 20 } }; }
+    if (isTrend(o)) { c.right = { value: isTrend(op) && typeof cond.right?.value === 'number' ? cond.right.value : 3 }; delete c.reference; }
+    else if (isPct(o)) { c.right = { value: typeof cond.right?.value === 'number' && !isTrend(op) ? cond.right.value : 5 }; if (!isPct(op)) delete c.reference; }
+    else { delete c.reference; if (isPct(op) || isTrend(op) || !c.right) c.right = { ind: 'sma', params: { period: 20 } }; }
     onChange(c);
   };
   const ref = cond.reference;
@@ -116,7 +147,9 @@ function ConditionRow({ cond, errs, isEntry, onChange, onDuplicate, onDelete, gr
       <OperandEditor label="Left side" op={cond.left} onChange={l => onChange({ ...cond, left: l })} allowValue={false} />
       <Select aria-label="Comparison" className="!w-[230px]" value={op} onChange={e => setOp(e.target.value)}>{OPS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select>
       {isCross(op) && <span className="inline-flex items-center h-[22px] px-2 rounded-pill border border-line text-chip text-body" title="A crossover is an event: true only on the bar where the cross happens, not while one line stays above the other.">Event</span>}
-      {isPct(op)
+      {isTrend(op)
+        ? <><Input aria-label="Bars in a row" type="number" min={1} max={250} suffix="bars" className="!w-[110px]" value={cond.right?.value ?? ''} onChange={e => onChange({ ...cond, right: { value: e.target.value === '' ? null : Math.round(+e.target.value) } })} /></>
+        : isPct(op)
         ? <><Input aria-label="Percent" type="number" step="any" suffix="%" className="!w-[96px]" value={cond.right?.value ?? ''} onChange={e => onChange({ ...cond, right: { value: e.target.value === '' ? null : +e.target.value } })} />
             <span className="text-chip text-muted">compared with</span>
             <Select aria-label="Reference" className={cx('!w-[260px]', !ref && 'border-loss')} value={ref?.type ?? ''} onChange={e => setRef(e.target.value)}>{refTypes.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select>

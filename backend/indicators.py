@@ -17,10 +17,25 @@ CATALOG = {
     "high": {"group": "Price", "desc": "High price", "params": {}, "unit": "price"},
     "low": {"group": "Price", "desc": "Low price", "params": {}, "unit": "price"},
     # --- moving averages ---
-    "sma": {"group": "Moving averages", "desc": "Simple moving average of close", "params": {"period": 20}, "unit": "price"},
-    "ema": {"group": "Moving averages", "desc": "Exponential moving average of close", "params": {"period": 20}, "unit": "price"},
-    "wma": {"group": "Moving averages", "desc": "Linearly weighted moving average of close", "params": {"period": 20}, "unit": "price"},
-    "vwma": {"group": "Moving averages", "desc": "Volume-weighted moving average", "params": {"period": 20}, "unit": "price", "needs_volume": True},
+    "sma": {"group": "Moving averages", "desc": "Simple moving average of close", "params": {"period": 20}, "unit": "price", "overlay": True},
+    "ema": {"group": "Moving averages", "desc": "Exponential moving average of close", "params": {"period": 20}, "unit": "price", "overlay": True},
+    "wma": {"group": "Moving averages", "desc": "Linearly weighted moving average of close", "params": {"period": 20}, "unit": "price", "overlay": True},
+    "vwma": {"group": "Moving averages", "desc": "Volume-weighted moving average", "params": {"period": 20}, "unit": "price", "needs_volume": True, "overlay": True},
+    "hma": {"group": "Moving averages", "desc": "Hull moving average (fast, low lag)", "params": {"period": 20}, "unit": "price", "overlay": True},
+    "dema": {"group": "Moving averages", "desc": "Double exponential moving average", "params": {"period": 20}, "unit": "price", "overlay": True},
+    "tema": {"group": "Moving averages", "desc": "Triple exponential moving average", "params": {"period": 20}, "unit": "price", "overlay": True},
+    "vwap": {"group": "Volume", "desc": "Volume-weighted average price. On intraday bars it restarts every session; on daily or weekly bars it is the rolling N-bar VWAP of the typical price (high+low+close)/3", "params": {"period": 20}, "unit": "price", "needs_volume": True, "overlay": True},
+    "vwap_dist_pct": {"group": "Volume", "desc": "Close distance from VWAP, in %", "params": {"period": 20}, "unit": "%", "needs_volume": True},
+    "mfi": {"group": "Volume", "desc": "Money Flow Index (volume-weighted RSI)", "params": {"period": 14}, "unit": "0-100", "needs_volume": True},
+    "cmf": {"group": "Volume", "desc": "Chaikin Money Flow", "params": {"period": 20}, "unit": "-1..1", "needs_volume": True},
+    # --- trend strength ---
+    "adx": {"group": "Trend", "desc": "Average Directional Index: trend strength, not direction (above about 25 is often read as trending)", "params": {"period": 14}, "unit": "0-100"},
+    "plus_di": {"group": "Trend", "desc": "Positive directional indicator (+DI)", "params": {"period": 14}, "unit": "0-100"},
+    "minus_di": {"group": "Trend", "desc": "Negative directional indicator (-DI)", "params": {"period": 14}, "unit": "0-100"},
+    "aroon_up": {"group": "Trend", "desc": "Aroon Up: how recently the highest high of the last N bars occurred", "params": {"period": 25}, "unit": "0-100"},
+    "aroon_down": {"group": "Trend", "desc": "Aroon Down: how recently the lowest low of the last N bars occurred", "params": {"period": 25}, "unit": "0-100"},
+    "supertrend": {"group": "Trend", "desc": "Supertrend line (ATR-based trailing band). Close above it = uptrend, below it = downtrend", "params": {"period": 10, "mult": 3.0}, "unit": "price", "overlay": True},
+    "trix": {"group": "Trend", "desc": "TRIX: 1-bar % change of a triple-smoothed EMA", "params": {"period": 15}, "unit": "%"},
     # --- momentum ---
     "rsi": {"group": "Momentum", "desc": "Relative Strength Index (Wilder smoothing)", "params": {"period": 14}, "unit": "0-100"},
     "macd_line": {"group": "Momentum", "desc": "MACD line (fast EMA - slow EMA)", "params": {"fast": 12, "slow": 26}, "unit": "price"},
@@ -30,6 +45,8 @@ CATALOG = {
     "momentum": {"group": "Momentum", "desc": "Close minus close N bars ago", "params": {"period": 10}, "unit": "price"},
     "stoch_k": {"group": "Momentum", "desc": "Stochastic %K", "params": {"period": 14}, "unit": "0-100"},
     "stoch_d": {"group": "Momentum", "desc": "Stochastic %D (3-bar SMA of %K)", "params": {"period": 14}, "unit": "0-100"},
+    "williams_r": {"group": "Momentum", "desc": "Williams %R (-100 to 0; below -80 is often read as oversold)", "params": {"period": 14}, "unit": "-100..0"},
+    "stoch_rsi": {"group": "Momentum", "desc": "Stochastic of RSI", "params": {"period": 14}, "unit": "0-100"},
     "cci": {"group": "Momentum", "desc": "Commodity Channel Index", "params": {"period": 20}, "unit": "index"},
     # --- volatility ---
     "atr": {"group": "Volatility", "desc": "Average True Range (simple mean)", "params": {"period": 14}, "unit": "price"},
@@ -37,9 +54,14 @@ CATALOG = {
     "stdev": {"group": "Volatility", "desc": "Rolling standard deviation of close", "params": {"period": 20}, "unit": "price"},
     "realized_vol": {"group": "Volatility", "desc": "Annualised realised volatility of daily close-to-close returns (x sqrt(252))", "params": {"period": 20}, "unit": "% annualised"},
     "vol_percentile": {"group": "Volatility", "desc": "Percentile rank (0-100) of current realised vol within the last `lookback` bars", "params": {"period": 20, "lookback": 252}, "unit": "0-100"},
-    "bb_upper": {"group": "Volatility", "desc": "Bollinger upper band", "params": {"period": 20, "mult": 2.0}, "unit": "price"},
-    "bb_mid": {"group": "Volatility", "desc": "Bollinger middle band (SMA)", "params": {"period": 20}, "unit": "price"},
-    "bb_lower": {"group": "Volatility", "desc": "Bollinger lower band", "params": {"period": 20, "mult": 2.0}, "unit": "price"},
+    "bb_upper": {"group": "Volatility", "desc": "Bollinger upper band", "params": {"period": 20, "mult": 2.0}, "unit": "price", "overlay": True},
+    "bb_mid": {"group": "Volatility", "desc": "Bollinger middle band (SMA)", "params": {"period": 20}, "unit": "price", "overlay": True},
+    "bb_lower": {"group": "Volatility", "desc": "Bollinger lower band", "params": {"period": 20, "mult": 2.0}, "unit": "price", "overlay": True},
+    "donchian_upper": {"group": "Volatility", "desc": "Donchian channel upper: highest high of the last N bars including the current bar", "params": {"period": 20}, "unit": "price", "overlay": True},
+    "donchian_lower": {"group": "Volatility", "desc": "Donchian channel lower: lowest low of the last N bars including the current bar", "params": {"period": 20}, "unit": "price", "overlay": True},
+    "donchian_mid": {"group": "Volatility", "desc": "Donchian channel midline", "params": {"period": 20}, "unit": "price", "overlay": True},
+    "keltner_upper": {"group": "Volatility", "desc": "Keltner channel upper: EMA + mult x ATR", "params": {"period": 20, "mult": 2.0}, "unit": "price", "overlay": True},
+    "keltner_lower": {"group": "Volatility", "desc": "Keltner channel lower: EMA - mult x ATR", "params": {"period": 20, "mult": 2.0}, "unit": "price", "overlay": True},
     "range_pct": {"group": "Volatility", "desc": "Bar range (high-low) as % of close", "params": {}, "unit": "%"},
     # --- volume ---
     "volume": {"group": "Volume", "desc": "Bar volume", "params": {}, "unit": "shares", "needs_volume": True},
@@ -48,8 +70,8 @@ CATALOG = {
     "volume_change": {"group": "Volume", "desc": "Volume change vs previous bar", "params": {}, "unit": "%", "needs_volume": True},
     "obv": {"group": "Volume", "desc": "On-balance volume", "params": {}, "unit": "shares", "needs_volume": True},
     # --- price structure ---
-    "rolling_high": {"group": "Price structure", "desc": "Highest HIGH of the previous N completed bars (excludes current bar)", "params": {"period": 20}, "unit": "price"},
-    "rolling_low": {"group": "Price structure", "desc": "Lowest LOW of the previous N completed bars (excludes current bar)", "params": {"period": 20}, "unit": "price"},
+    "rolling_high": {"group": "Price structure", "desc": "Highest HIGH of the previous N completed bars (excludes current bar)", "params": {"period": 20}, "unit": "price", "overlay": True},
+    "rolling_low": {"group": "Price structure", "desc": "Lowest LOW of the previous N completed bars (excludes current bar)", "params": {"period": 20}, "unit": "price", "overlay": True},
     "gap_pct": {"group": "Price structure", "desc": "Open vs previous close, in %", "params": {}, "unit": "%"},
     "dist_from_sma": {"group": "Price structure", "desc": "Close distance from its SMA, in %", "params": {"period": 50}, "unit": "%"},
     "zscore": {"group": "Price structure", "desc": "(Close - rolling mean) / rolling std", "params": {"period": 20}, "unit": "z"},
@@ -87,6 +109,63 @@ def _realized_vol(close, n):
     return close.pct_change().rolling(n).std() * np.sqrt(TRADING_DAYS) * 100
 
 
+def _wma(x, n):
+    w = np.arange(1, n + 1)
+    return x.rolling(n).apply(lambda a: np.dot(a, w) / w.sum(), raw=True)
+
+
+def _wilder(x, n):
+    return x.ewm(alpha=1.0 / n, adjust=False, min_periods=n).mean()
+
+
+def _directional(df, n):
+    """Wilder +DI, -DI and ADX."""
+    h, l = df["High"], df["Low"]
+    up, down = h.diff(), -l.diff()
+    plus_dm = pd.Series(np.where((up > down) & (up > 0), up, 0.0), index=df.index)
+    minus_dm = pd.Series(np.where((down > up) & (down > 0), down, 0.0), index=df.index)
+    atr = _wilder(_tr(df), n)
+    plus_di = 100 * _wilder(plus_dm, n) / atr
+    minus_di = 100 * _wilder(minus_dm, n) / atr
+    dx = 100 * (plus_di - minus_di).abs() / (plus_di + minus_di).replace(0, np.nan)
+    return plus_di, minus_di, _wilder(dx.fillna(0).where(plus_di.notna()), n)
+
+
+def _vwap(df, n):
+    tp = (df["High"] + df["Low"] + df["Close"]) / 3
+    v = df["Volume"].replace(0, np.nan)
+    pv = tp * v
+    idx = df.index
+    intraday = hasattr(idx, "normalize") and len(idx) > 1 and bool((idx != idx.normalize()).any())
+    if intraday:                                    # session VWAP: restarts every calendar day
+        day = idx.normalize()
+        return pv.groupby(day).cumsum() / v.groupby(day).cumsum()
+    return pv.rolling(n, min_periods=n).sum() / v.rolling(n, min_periods=n).sum()
+
+
+def _supertrend(df, n, mult):
+    h, l, c = df["High"].to_numpy(), df["Low"].to_numpy(), df["Close"].to_numpy()
+    atr = _wilder(_tr(df), n).to_numpy()
+    hl2 = (h + l) / 2
+    upper, lower = hl2 + mult * atr, hl2 - mult * atr
+    out = np.full(len(c), np.nan)
+    fu, fl, trend = np.nan, np.nan, 1
+    for i in range(len(c)):
+        if np.isnan(atr[i]):
+            continue
+        if np.isnan(fu):
+            fu, fl = upper[i], lower[i]
+        else:
+            fu = upper[i] if (upper[i] < fu or c[i - 1] > fu) else fu
+            fl = lower[i] if (lower[i] > fl or c[i - 1] < fl) else fl
+        if trend == 1 and c[i] < fl:
+            trend = -1
+        elif trend == -1 and c[i] > fu:
+            trend = 1
+        out[i] = fl if trend == 1 else fu
+    return pd.Series(out, index=df.index)
+
+
 def compute_indicator(df, name, params, benchmark=None):
     """Return a float Series aligned to df.index for one indicator."""
     spec = {"params": params}
@@ -105,6 +184,53 @@ def compute_indicator(df, name, params, benchmark=None):
         return c.rolling(n).apply(lambda x: np.dot(x, w) / w.sum(), raw=True)
     if name == "vwma":
         return (c * v).rolling(n).sum() / v.rolling(n).sum()
+    if name == "hma":
+        return _wma(2 * _wma(c, max(n // 2, 1)) - _wma(c, n), max(int(round(n ** 0.5)), 1))
+    if name in ("dema", "tema"):
+        e1 = c.ewm(span=n, adjust=False, min_periods=n).mean()
+        e2 = e1.ewm(span=n, adjust=False, min_periods=n).mean()
+        if name == "dema":
+            return 2 * e1 - e2
+        e3 = e2.ewm(span=n, adjust=False, min_periods=n).mean()
+        return 3 * e1 - 3 * e2 + e3
+    if name == "vwap":
+        return _vwap(df, n)
+    if name == "vwap_dist_pct":
+        return (c / _vwap(df, n) - 1) * 100
+    if name in ("mfi", "cmf"):
+        tp = (h + l + c) / 3
+        if name == "mfi":
+            flow = tp * v
+            pos = flow.where(tp.diff() > 0, 0.0).rolling(n).sum()
+            neg = flow.where(tp.diff() < 0, 0.0).rolling(n).sum()
+            return 100 - 100 / (1 + pos / neg.replace(0, np.nan))
+        mfv = ((c - l) - (h - c)) / (h - l).replace(0, np.nan) * v
+        return mfv.rolling(n).sum() / v.rolling(n).sum()
+    if name in ("adx", "plus_di", "minus_di"):
+        pdi, mdi, adx = _directional(df, n)
+        return {"adx": adx, "plus_di": pdi, "minus_di": mdi}[name]
+    if name in ("aroon_up", "aroon_down"):
+        src, pick = (h, np.argmax) if name == "aroon_up" else (l, np.argmin)
+        return src.rolling(n + 1).apply(lambda a: 100.0 * pick(a) / n, raw=True)
+    if name == "supertrend":
+        return _supertrend(df, n, float(_p(spec, "mult", 3.0)))
+    if name == "trix":
+        e = c.ewm(span=n, adjust=False, min_periods=n).mean()
+        e = e.ewm(span=n, adjust=False, min_periods=n).mean().ewm(span=n, adjust=False, min_periods=n).mean()
+        return e.pct_change(fill_method=None) * 100
+    if name == "williams_r":
+        hh, ll = h.rolling(n).max(), l.rolling(n).min()
+        return -100 * (hh - c) / (hh - ll).replace(0, np.nan)
+    if name == "stoch_rsi":
+        r = _rsi(c, n)
+        lo, hi = r.rolling(n).min(), r.rolling(n).max()
+        return 100 * (r - lo) / (hi - lo).replace(0, np.nan)
+    if name in ("donchian_upper", "donchian_lower", "donchian_mid"):
+        hh, ll = h.rolling(n).max(), l.rolling(n).min()
+        return {"donchian_upper": hh, "donchian_lower": ll, "donchian_mid": (hh + ll) / 2}[name]
+    if name in ("keltner_upper", "keltner_lower"):
+        mid, band = c.ewm(span=n, adjust=False, min_periods=n).mean(), _tr(df).rolling(n).mean() * float(_p(spec, "mult", 2.0))
+        return mid + band if name == "keltner_upper" else mid - band
     if name == "rsi":
         return _rsi(c, n)
     if name in ("macd_line", "macd_signal", "macd_hist"):
