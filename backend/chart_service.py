@@ -34,8 +34,10 @@ def monthly_heatmap(monthly):
 
 # Indicators that share one sub-panel, and reference lines drawn on a panel.
 PANEL_FAMILY = {"macd_line": "MACD", "macd_signal": "MACD", "macd_hist": "MACD", "stoch_k": "Stochastic", "stoch_d": "Stochastic",
-                "adx": "ADX / DI", "plus_di": "ADX / DI", "minus_di": "ADX / DI", "aroon_up": "Aroon", "aroon_down": "Aroon"}
-PANEL_LEVELS = {"RSI": [30, 70], "Stochastic": [20, 80], "williams_r": [-80, -20], "mfi": [20, 80], "ADX / DI": [25], "cci": [-100, 100], "stoch_rsi": [20, 80]}
+                "adx": "ADX / DI", "plus_di": "ADX / DI", "minus_di": "ADX / DI", "aroon_up": "Aroon", "aroon_down": "Aroon",
+                "fisher": "Fisher", "fisher_signal": "Fisher", "klinger": "Klinger", "klinger_signal": "Klinger", "rvgi": "Relative vigor", "rvgi_signal": "Relative vigor",
+                "smi_ergodic": "SMI ergodic", "smi_ergodic_signal": "SMI ergodic", "vortex_plus": "Vortex", "vortex_minus": "Vortex"}
+PANEL_LEVELS = {"RSI": [30, 70], "Stochastic": [20, 80], "williams_r": [-80, -20], "mfi": [20, 80], "ADX / DI": [25], "cci": [-100, 100], "stoch_rsi": [20, 80], "cmo": [-50, 50], "connors_rsi": [10, 90], "ultimate_osc": [30, 70], "rvi": [20, 80], "bb_percent_b": [0, 1], "awesome_osc": [0], "balance_of_power": [0], "aroon_osc": [0], "choppiness_index": [38.2, 61.8]}
 
 
 def _label(name, params):
