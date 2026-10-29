@@ -8,9 +8,11 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.lib.units import cm
-from reportlab.platypus import Image, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import Image, KeepTogether, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from .export_service import inr
+from .indicators import CATALOG, PRICE_FIELDS
+from .strategy_schema import _condition_text, _is_group, walk_conditions
 
 # reportlab's built-in fonts have no Rupee glyph, so the PDF writes "INR " instead of the symbol.
 def _money(x):
@@ -34,6 +36,186 @@ def _chart(run, kind):
     ax.tick_params(labelsize=7); ax.grid(alpha=0.25)
     buf = io.BytesIO(); fig.tight_layout(); fig.savefig(buf, format="png", dpi=130); plt.close(fig); buf.seek(0)
     return Image(buf, width=17 * cm, height=6.4 * cm)
+
+
+
+GREEN, RED = "#1a7f37", "#cf222e"
+EVENT_SUFFIX = " (event, on the bar of the cross)"
+MAX_JOURNAL = 200          # trades written out in full
+MAX_TRADE_CHARTS = 40      # trades that also get their own zoomed chart
+
+
+def _k(s):
+    s = str(s)
+    return s[:-9] if s.endswith(" 00:00:00") else s
+
+
+def _rich(text):
+    """Escape text for a reportlab Paragraph but keep our own <b>/<font> tags (passed in via {b}..{/b})."""
+    t = str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    return t.replace("{b}", "<b>").replace("{/b}", "</b>").replace("{g}", f'<font color="{GREEN}">').replace("{r}", f'<font color="{RED}">').replace("{/c}", "</font>")
+
+
+def _signed(x):
+    return ("+" if x >= 0 else "-") + _money(abs(x))
+
+
+def _pnl_markup(x, ret=None):
+    col = "{g}" if x >= 0 else "{r}"
+    return f"{col}{_signed(x)}" + (f" ({ret:+.2f}%)" if ret is not None else "") + "{/c}"
+
+
+def _rule_lines(group, level=0):
+    """A rule group as indented plain-English lines."""
+    pad = "&nbsp;" * 6 * level
+    logic = group.get("logic", "AND")
+    head = {"AND": "ALL of these must be true:", "OR": "ANY ONE of these is enough:", "NOT": "NONE of these may be true:"}[logic]
+    lines = [f"{pad}{head}"]
+    for n in group.get("conditions", []):
+        if _is_group(n):
+            lines += _rule_lines(n, level + 1)
+        else:
+            lines.append(f"{pad}&nbsp;&nbsp;- " + _condition_text(n).replace(EVENT_SUFFIX, " (a crossover: true only on the bar where it happens)").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+    return lines
+
+
+def _price_chart(run, lo=0, hi=None, trades=None, title="", labels=False, width=17, height=6.2):
+    """Candles (or a line when crowded) with indicator overlays and every buy and sell marked at its fill price."""
+    P = run["price"][lo:hi]
+    n = len(P)
+    keys = [_k(r["date"]) for r in P]
+    pos = {k: i for i, k in enumerate(keys)}
+    fig, ax = plt.subplots(figsize=(8, 8 * height / width))
+    if n <= 260:
+        for i, r in enumerate(P):
+            up = r["close"] >= r["open"]
+            c = "#1a7f37" if up else "#cf222e"
+            ax.vlines(i, r["low"], r["high"], color=c, linewidth=0.7)
+            ax.bar(i, max(abs(r["close"] - r["open"]), 1e-9), bottom=min(r["open"], r["close"]), width=0.7, color=c, linewidth=0)
+    else:
+        ax.plot(range(n), [r["close"] for r in P], color="#57606a", linewidth=0.9, label="Close")
+    cols = ["#0969da", "#8250df", "#bf8700", "#1a7f37", "#cf222e", "#57606a"]
+    for j, o in enumerate(run.get("overlays") or []):
+        y = (o["y"][lo:hi])
+        ax.plot(range(n), [float("nan") if v is None else v for v in y], color=cols[j % 6], linewidth=1.1, label=o["label"])
+    explain = run.get("explain") or {}
+    T = trades if trades is not None else run["trades"]
+    for t in T:
+        ek, xk = _k(t["EntryTime"]), _k(t["ExitTime"])
+        if ek not in pos and xk not in pos:
+            continue
+        long = t["Side"] == "Long"
+        if ek in pos:
+            ax.scatter(pos[ek], t["EntryPrice"], marker="^" if long else "v", s=55, color="#1a7f37" if long else "#cf222e", edgecolor="white", linewidth=0.6, zorder=5)
+            sg = (explain.get(str(t["TradeNo"])) or {}).get("entry", {}).get("signal_date")
+            if sg and _k(sg) in pos:
+                ax.scatter(pos[_k(sg)], P[pos[_k(sg)]]["close"], marker="o", s=38, facecolor="none", edgecolor="#0969da", linewidth=1.4, zorder=4)
+            if labels:
+                ax.annotate(f"B{t['TradeNo']}", (pos[ek], t["EntryPrice"]), textcoords="offset points", xytext=(0, -11), ha="center", fontsize=6)
+        if xk in pos:
+            ax.scatter(pos[xk], t["ExitPrice"], marker="v" if long else "^", s=55, color="#cf222e" if long else "#1a7f37", edgecolor="white", linewidth=0.6, zorder=5)
+            if labels:
+                ax.annotate(f"S{t['TradeNo']}", (pos[xk], t["ExitPrice"]), textcoords="offset points", xytext=(0, 7), ha="center", fontsize=6)
+        if ek in pos and xk in pos:
+            ax.plot([pos[ek], pos[xk]], [t["EntryPrice"], t["ExitPrice"]], linestyle=":", linewidth=1.1, color=GREEN if t["NetPnL"] > 0 else RED, zorder=3)
+    step = max(1, n // 8)
+    ax.set_xticks(range(0, n, step)); ax.set_xticklabels([keys[i][:10] for i in range(0, n, step)], fontsize=6.5)
+    ax.tick_params(axis="y", labelsize=7); ax.grid(alpha=0.25); ax.set_xlim(-1, n)
+    if title:
+        ax.set_title(title, fontsize=8.5)
+    if run.get("overlays"):
+        ax.legend(fontsize=6.5, loc="upper left")
+    buf = io.BytesIO(); fig.tight_layout(); fig.savefig(buf, format="png", dpi=130); plt.close(fig); buf.seek(0)
+    return Image(buf, width=width * cm, height=height * cm)
+
+
+def _strategy_section(result, ss, body, small):
+    s = result["strategy"]
+    E = [_p(result["description"], body), Spacer(1, 0.2 * cm)]
+    named = [("Entry rule (go long)", s["entry_rules"]), ("Exit rule (close the long)", s["exit_rules"])]
+    if s["mode"] == "long_short":
+        named += [("Short entry rule", s.get("short_entry_rules")), ("Short exit rule (cover)", s.get("short_exit_rules"))]
+    for name, g in named:
+        if g and g.get("conditions"):
+            E.append(Paragraph(name, ss["Heading4"]))
+            E += [Paragraph(l, small) for l in _rule_lines(g)]
+        elif name.startswith("Exit"):
+            E += [Paragraph(name, ss["Heading4"]), _p("No exit rule: positions leave only through the risk limits below, or are still open when the test ends.", small)]
+    r = s["risk"]
+    lim = []
+    if r.get("stop_loss_pct"): lim.append(f"Stop-loss: {r['stop_loss_pct']:g}% from the entry price")
+    if r.get("trailing_stop_pct"): lim.append(f"Trailing stop: {r['trailing_stop_pct']:g}% below the best price since entry (only ever moves in the trade's favour)")
+    if r.get("take_profit_pct"): lim.append(f"Take-profit: {r['take_profit_pct']:g}% from the entry price")
+    if r.get("max_holding_bars"): lim.append(f"Maximum holding: {r['max_holding_bars']} bars")
+    if r.get("cooldown_bars"): lim.append(f"Cooldown: no new entry for {r['cooldown_bars']} bars after a trade closes")
+    E += [Paragraph("Risk limits", ss["Heading4"])] + [Paragraph("- " + l, small) for l in (lim or ["None set."])]
+    ps = s["position_sizing"]
+    E += [Paragraph("Position sizing and costs", ss["Heading4"]),
+          Paragraph(f"- Sizing: {ps['method'].replace('_', ' ')} = {ps['value']:g}; lot size {s['lot_size']}; leverage {s['leverage']:g}x; whole shares only", small),
+          Paragraph(f"- Costs per side: commission {s['costs']['commission_rate'] * 100:.3f}% and slippage {s['costs']['slippage_rate'] * 100:.3f}%", small),
+          Paragraph("- Timing: a rule is checked after a bar closes; the order fills at the next bar's open.", small)]
+    seen, rows = set(), [["Indicator", "What it measures"]]
+    for g in (s["entry_rules"], s["exit_rules"], s.get("short_entry_rules"), s.get("short_exit_rules")):
+        for c, _ in (walk_conditions(g) if g else []):
+            for side in ("left", "right"):
+                o = c.get(side) or {}
+                nm = o.get("ind")
+                if nm and nm not in PRICE_FIELDS and nm not in seen and nm in CATALOG:
+                    seen.add(nm)
+                    params = {**CATALOG[nm]["params"], **(o.get("params") or {})}
+                    rows.append([Paragraph(f"{nm.upper()}({','.join(f'{v:g}' for v in params.values())})", small), Paragraph(CATALOG[nm]["desc"].replace("&", "&amp;").replace("<", "&lt;"), small)])
+    if len(rows) > 1:
+        E += [Paragraph("Indicators used", ss["Heading4"]), _table(rows, [4 * cm, 13.5 * cm])]
+    return E
+
+
+def _journal(result, run, ss, body, small):
+    """Every trade written out: why it entered, why it exited, and exactly what it earned or lost."""
+    ex = run.get("explain") or {}
+    E, cum = [], 0.0
+    cums = {}
+    for t in run["trades"]:
+        cum += t["NetPnL"]; cums[t["TradeNo"]] = cum
+    mini = run["trades"][:MAX_TRADE_CHARTS]
+    for t in run["trades"][:MAX_JOURNAL]:
+        e = (ex.get(str(t["TradeNo"])) or {}).get("entry") or {}
+        x = (ex.get(str(t["TradeNo"])) or {}).get("exit") or {}
+        long = t["Side"] == "Long"
+        head = Paragraph(_rich(f"{{b}}Trade #{t['TradeNo']}{{/b}}  |  {'Long (buy)' if long else 'Short (sell)'}  |  {_k(t['EntryTime'])} to {_k(t['ExitTime'])}  |  net {_pnl_markup(t['NetPnL'], t['ReturnPct'])}"), ss["Heading4"])
+        entry_txt = _rich(f"{{b}}ENTRY{{/b}}  {'BUY' if long else 'SELL SHORT'} {abs(t['Size'])} shares at {t['EntryPrice']:,.2f} on {_k(t['EntryTime'])}\n"
+                          f"Position value {_money(t['PositionValue'])}\n{{b}}Why:{{/b}} {e.get('summary') or t.get('EntryWhy') or t['EntrySignal']}").replace("\n", "<br/>")
+        exit_txt = _rich(f"{{b}}EXIT{{/b}}  {'SELL' if long else 'BUY TO COVER'} {abs(t['Size'])} shares at {t['ExitPrice']:,.2f} on {_k(t['ExitTime'])}\n"
+                         f"Exit type: {t['ExitSignal'].replace('_', ' ')}{' (still open at the end of the test)' if str(t['Status']).startswith('Open') else ''}\n"
+                         f"{{b}}Why:{{/b}} {x.get('summary') or t.get('ExitWhy') or t['ExitSignal']}").replace("\n", "<br/>")
+        two = Table([[Paragraph(entry_txt, small), Paragraph(exit_txt, small)]], colWidths=[8.7 * cm, 8.8 * cm])
+        two.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("GRID", (0, 0), (-1, -1), 0.25, colors.lightgrey), ("BACKGROUND", (0, 0), (0, 0), colors.HexColor("#f6f8fa")), ("BACKGROUND", (1, 0), (1, 0), colors.HexColor("#f6f8fa"))]))
+        money = _table([["Gross P&L", "Fees", "Slippage cost", "Net P&L", "Return %", "Held", "Stop-loss", "Target", "Cumulative net P&L"],
+                        [_signed(t["GrossPnL"]), _money(t["Fees"]), _money(t["SlippageCost"]), _signed(t["NetPnL"]), f"{t['ReturnPct']:+.2f}", str(t["Duration"]).split(".")[0],
+                         "-" if t["SL"] is None else f"{t['SL']:,.2f}", "-" if t["TP"] is None else f"{t['TP']:,.2f}", _signed(cums[t["TradeNo"]])]])
+        block = [head, two, Spacer(1, 0.1 * cm), money]
+        conds = [(it, "Entry") for it in e.get("items", [])] + [(it, "Exit") for it in x.get("items", [])]
+        if conds:
+            block += [Paragraph("Conditions checked on the signal bar (MET = true):", small)]
+            block += [Paragraph(_rich(f"{pre}: [{'MET' if it['met'] else 'not met'}] {it['text']} - {it['values']}"), small) for it, pre in conds]
+        if t in mini:
+            i0 = max(0, min(int(_idx(run, t["EntryTime"])), len(run["price"]) - 1) - 12)
+            i1 = min(len(run["price"]), int(_idx(run, t["ExitTime"])) + 13)
+            block += [Spacer(1, 0.1 * cm), _price_chart(run, i0, i1, [t], labels=False, width=15, height=5.2)]
+        block += [Spacer(1, 0.4 * cm)]
+        E.append(KeepTogether(block))
+    if len(run["trades"]) > MAX_JOURNAL:
+        E.append(_p(f"Showing the first {MAX_JOURNAL} of {len(run['trades'])} trades in full; every trade is in the CSV/Excel export (sheet 'Trade journal').", small))
+    elif len(run["trades"]) > MAX_TRADE_CHARTS:
+        E.append(_p(f"Zoomed charts are drawn for the first {MAX_TRADE_CHARTS} trades to keep this report a manageable size; all trades appear on the full chart.", small))
+    return E
+
+
+def _idx(run, ts):
+    k = _k(ts)
+    for i, r in enumerate(run["price"]):
+        if _k(r["date"]) == k:
+            return i
+    return 0
 
 
 def _table(rows, widths=None, header=True):
@@ -72,7 +254,7 @@ def pdf_bytes(result, run):
     E += [Spacer(1, 0.3 * cm), Paragraph("Warnings and notes", ss["Heading3"])] + [_p("- " + w, small) for w in run["warnings"] + run["notes"]]
     E += [Paragraph("2. Instrument and period", ss["Heading2"]),
           _p(f"Instrument {s['instrument']} · timeframe {s['timeframe']} · provider {result['data']['meta']['provider']} · retrieved {result['data']['meta']['retrieved_at']} · price convention: {result['data']['meta']['price_convention']}.", body), PageBreak()]
-    E += [Paragraph("3. Strategy definition", ss["Heading2"]), _p(result["description"], body)]
+    E += [Paragraph("3. Strategy definition", ss["Heading2"])] + _strategy_section(result, ss, body, small) + [PageBreak()]
     E += [Paragraph("4. Configuration and assumptions", ss["Heading2"]),
           _table([["Setting", "Value"]] + [[k, str(v)] for k, v in {**{"initial capital": s["initial_capital"], "sizing": s["position_sizing"], "risk": s["risk"],
                                                                         "costs": s["costs"], "leverage": s["leverage"], "mode": s["mode"]}, **result["assumptions"]}.items()],
@@ -90,12 +272,14 @@ def pdf_bytes(result, run):
                       [ta["trades"], ta["winners"], ta["losers"], _f(ta["avg_winner_pct"]), _f(ta["avg_loser_pct"]), ta["max_consecutive_wins"], ta["max_consecutive_losses"],
                        _money(ta["total_fees_inr"]), _money(ta["total_slippage_cost_inr"])]])]
         rows = [["#", "Side", "Entry", "Exit", "Entry px", "Exit px", "Qty", "Net P&L", "Ret %", "Exit reason"]]
-        for t in run["trades"][:60]:
-            rows.append([t["TradeNo"], t["Side"], t["EntryTime"][:10], t["ExitTime"][:10], f"{t['EntryPrice']:.2f}", f"{t['ExitPrice']:.2f}", abs(t["Size"]),
+        for t in run["trades"]:
+            rows.append([t["TradeNo"], t["Side"], _k(t["EntryTime"])[:10], _k(t["ExitTime"])[:10], f"{t['EntryPrice']:.2f}", f"{t['ExitPrice']:.2f}", abs(t["Size"]),
                          _money(t["NetPnL"]), f"{t['ReturnPct']:.2f}", t["ExitSignal"]])
         E += [Spacer(1, 0.2 * cm), _table(rows)]
-        if len(run["trades"]) > 60:
-            E += [_p(f"Showing the first 60 of {len(run['trades'])} trades; the full ledger is in the CSV/Excel export.", small)]
+        E += [PageBreak(), Paragraph("8b. Price chart with every buy and sell", ss["Heading2"]),
+              _p("Triangles mark fills at the actual fill price (green up = buy, red down = sell); blue circles mark the bar whose close triggered the entry; dotted lines join each entry to its exit (green = profit, red = loss).", small),
+              _price_chart(run, 0, None, run["trades"], labels=len(run["trades"]) <= 40, title=f"{s['instrument']}: {run['label']}")]
+        E += [PageBreak(), Paragraph("8c. Trade journal: why each trade was entered and exited, and what it earned", ss["Heading2"])] + _journal(result, run, ss, body, small)
     else:
         E += [_p(ta.get("reason", "No trades."), body)]
     E += [PageBreak(), Paragraph("9. Monthly and annual returns", ss["Heading2"]),

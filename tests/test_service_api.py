@@ -138,3 +138,17 @@ def test_optimize_is_not_implemented_yet(client):
 def test_no_trading_or_broker_routes_exist(client):
     paths = " ".join(r.path for r in client.app.routes).lower()
     assert not any(w in paths for w in ("order", "broker", "execute", "live"))
+
+
+def test_pdf_report_lists_every_trade_with_reasons(client):
+    from pypdf import PdfReader
+    bid = client.post("/api/backtests", json=request()).json()["id"]
+    wait(client, bid)
+    run = client.get(f"/api/backtests/{bid}/results").json()["runs"][0]
+    pdf = client.get(f"/api/reports/{bid}/download?format=pdf").content
+    text = "".join(pg.extract_text() for pg in PdfReader(io.BytesIO(pdf)).pages)
+    assert "Trade journal" in text and "Indicators used" in text or "Risk limits" in text
+    for t in run["trades"]:
+        assert f"Trade #{t['TradeNo']}" in text
+    wb = openpyxl.load_workbook(io.BytesIO(client.get(f"/api/reports/{bid}/download?format=xlsx").content))
+    assert "Trade journal" in wb.sheetnames and wb["Trade journal"].max_row == len(run["trades"]) + 1

@@ -59,7 +59,7 @@ def frames(result, run):
     bench_df = pd.DataFrame(bench["equity"]) if bench.get("available") else pd.DataFrame([{"note": "No benchmark selected or available."}])
     return {
         "native_statistics": stats, "strategy_configuration": pd.DataFrame(cfg_rows),
-        "trades": pd.DataFrame(run["trades"]), "equity_curve": eq,
+        "trades": pd.DataFrame(run["trades"]), "trade_journal": _journal_frame(run), "equity_curve": eq,
         "drawdown_series": eq[["date", "drawdown_pct"]], "drawdown_episodes": pd.DataFrame(run["drawdown_episodes"]),
         "periodic_returns": periodic, "data_quality": quality, "benchmark_comparison": bench_df,
         "cost_sensitivity": pd.DataFrame(run["cost_sensitivity"]),
@@ -81,6 +81,27 @@ def csv_single(result, run, name):
     return f[name].to_csv(index=False).encode()
 
 
+def _journal_frame(run):
+    """One row per trade: what the rules saw at entry and exit, and what the trade earned."""
+    ex = run.get("explain") or {}
+    rows, cum = [], 0.0
+    for t in run["trades"]:
+        cum += t["NetPnL"]
+        e = (ex.get(str(t["TradeNo"])) or {}).get("entry") or {}
+        x = (ex.get(str(t["TradeNo"])) or {}).get("exit") or {}
+        rows.append({
+            "Trade": t["TradeNo"], "Side": t["Side"], "Entry signal bar": e.get("signal_date"), "Entry date": t["EntryTime"], "Entry price": t["EntryPrice"],
+            "Shares": abs(t["Size"]), "Why entered": e.get("summary") or t.get("EntryWhy"),
+            "Entry conditions (values)": " | ".join(f"{'MET' if i['met'] else 'not met'}: {i['text']} [{i['values']}]" for i in e.get("items", [])),
+            "Exit signal bar": x.get("signal_date"), "Exit date": t["ExitTime"], "Exit price": t["ExitPrice"], "Exit type": t["ExitSignal"],
+            "Why exited": x.get("summary") or t.get("ExitWhy"),
+            "Exit conditions (values)": " | ".join(f"{'MET' if i['met'] else 'not met'}: {i['text']} [{i['values']}]" for i in x.get("items", [])),
+            "Gross P&L": t["GrossPnL"], "Fees": t["Fees"], "Slippage cost": t["SlippageCost"], "Net P&L": t["NetPnL"], "Return %": t["ReturnPct"],
+            "Duration": t["Duration"], "Cumulative net P&L": round(cum, 2),
+        })
+    return pd.DataFrame(rows)
+
+
 def xlsx_bytes(result, run):
     buf = io.BytesIO()
     f = frames(result, run)
@@ -99,7 +120,7 @@ def xlsx_bytes(result, run):
         summary.to_excel(w, "Summary", index=False)
         runs_tab.to_excel(w, "All windows", index=False)
         for name, sheet in (("native_statistics", "Full native statistics"), ("strategy_configuration", "Strategy & configuration"),
-                            ("trades", "Trades"), ("equity_curve", "Equity curve"), ("drawdown_episodes", "Drawdowns"),
+                            ("trades", "Trades"), ("trade_journal", "Trade journal"), ("equity_curve", "Equity curve"), ("drawdown_episodes", "Drawdowns"),
                             ("periodic_returns", "Periodic returns"), ("data_quality", "Data quality"),
                             ("benchmark_comparison", "Benchmark comparison"), ("cost_sensitivity", "Cost sensitivity")):
             f[name].to_excel(w, sheet, index=False)
@@ -113,7 +134,7 @@ def xlsx_bytes(result, run):
 
 def manifest_json(result):
     """Machine-readable manifest: everything needed to reproduce the run, without price arrays."""
-    slim_runs = [{k: v for k, v in r.items() if k not in ("price", "equity", "buy_hold_equity", "trades", "benchmark")}
+    slim_runs = [{k: v for k, v in r.items() if k not in ("price", "equity", "buy_hold_equity", "trades", "benchmark", "overlays", "panels")}
                  | {"n_trade_rows": len(r["trades"])} for r in result["runs"]]
     return json.dumps({
         "backtest_id": result["id"], "created_at": result["created_at"], "app_version": result["app_version"],
