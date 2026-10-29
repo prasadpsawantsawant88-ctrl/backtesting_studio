@@ -25,7 +25,9 @@ export function TradesTab({ result, run }: { result: Result; run: Run }) {
     { key: 'NetPnL', label: 'Net P&L', align: 'right', render: t => <span className={signClass(t.NetPnL)}>{inrSigned(t.NetPnL, 2)}</span> },
     { key: 'ReturnPct', label: 'Return', align: 'right', render: t => <span className={signClass(t.ReturnPct)}>{ret(t.ReturnPct)}</span> },
     { key: 'Duration', label: 'Duration', align: 'right', render: t => duration(t.Duration) },
-    { key: 'EntrySignal', label: 'Entry signal' }, { key: 'ExitSignal', label: 'Exit signal', render: t => EXIT_LABELS[t.ExitSignal] ?? t.ExitSignal },
+    { key: 'EntryWhy', label: 'Why entered', render: t => <span title={t.EntryWhy} className="inline-block max-w-[360px] truncate align-middle">{t.EntryWhy || 'n/a'}</span> },
+    { key: 'ExitSignal', label: 'Exit type', render: t => EXIT_LABELS[t.ExitSignal] ?? t.ExitSignal },
+    { key: 'ExitWhy', label: 'Why exited', render: t => <span title={t.ExitWhy} className="inline-block max-w-[360px] truncate align-middle">{t.ExitWhy || 'n/a'}</span> },
     { key: 'SL', label: 'Stop-loss', align: 'right', render: t => px(t.SL) }, { key: 'TP', label: 'Take-profit', align: 'right', render: t => px(t.TP) },
     { key: 'Status', label: 'Status', render: t => (isOpen(t) ? <span className="inline-flex h-[22px] items-center px-2 rounded-pill border border-yellow text-warn text-chip">Open</span> : 'Closed') },
   ];

@@ -16,6 +16,7 @@ from .data_validation import data_quality_report
 from .metrics_service import (benchmark_compare, drawdown_episodes, equity_frame, jsonable,
                               native_stats_dict, periodic_returns, risk_analysis, trade_analysis)
 from .strategy_schema import validate_strategy
+from .trade_explainer import attach_explanations
 from .validation_service import EVAL_LABELS, run_warnings, split_windows
 
 APP_VERSION = "0.1.0"
@@ -23,7 +24,7 @@ MAX_YEARS = 30
 COST_MULTIPLIERS = [0, 1, 2, 4]
 TRADE_COLUMNS = ["TradeNo", "Side", "EntryTime", "ExitTime", "EntryBar", "ExitBar", "Size", "EntryPrice", "ExitPrice",
                  "PositionValue", "GrossPnL", "Fees", "SlippageCost", "NetPnL", "ReturnPct", "Duration",
-                 "EntrySignal", "ExitSignal", "SL", "TP", "Status"]
+                 "EntrySignal", "ExitSignal", "SL", "TP", "Status", "EntryWhy", "ExitWhy"]
 
 
 def _trades_records(trades):
@@ -71,6 +72,7 @@ def _cost_sensitivity(strat, history, benchmark, s_idx, e_idx, cancelled):
 
 def _build_run(run, strat, history, benchmark, s_idx, e_idx, out_dir, eval_mode, quality, cancelled):
     stats, window, trades = run["stats"], run["data"], run["trades"]
+    explain = attach_explanations(strat, history, benchmark, s_idx, e_idx, trades)
     native = native_stats_dict(stats)
     eq = equity_frame(stats)
     bh = run_buy_hold(strat, window)
@@ -95,7 +97,7 @@ def _build_run(run, strat, history, benchmark, s_idx, e_idx, out_dir, eval_mode,
         "risk": jsonable(risk_analysis(eq, trades, stats, strat["initial_capital"])),
         "cost_sensitivity": _cost_sensitivity(strat, history, benchmark, s_idx, e_idx, cancelled),
         "price": price_series(window),
-        "overlays": layers[0], "panels": layers[1],
+        "overlays": layers[0], "panels": layers[1], "explain": explain,
         "indicators_used": run["nodes_info"]["indicators_used"], "warmup_bars": run["nodes_info"]["warmup_bars"],
         "engine_counters": run["counters"], "notes": notes,
         "warnings": run_warnings(native, n_trades, eval_mode, quality),
@@ -193,11 +195,12 @@ def preview_backtest(req):
     strat, history, s_idx, e_idx = P["strat"], P["history"], P["s_idx"], P["e_idx"]
     run = run_window(strat, history, P["benchmark"], s_idx, e_idx, "full")
     native = native_stats_dict(run["stats"])
+    explain = attach_explanations(strat, history, P["benchmark"], s_idx, e_idx, run["trades"])
     layers = indicator_layers(strat, history, P["benchmark"], s_idx, e_idx)
     n_trades = int(native.get("# Trades") or 0)
     return jsonable({
         "label": "full", "start": str(run["data"].index[0]), "end": str(run["data"].index[-1]), "bars": len(run["data"]),
-        "price": price_series(run["data"]), "overlays": layers[0], "panels": layers[1], "trades": _trades_records(run["trades"]),
+        "price": price_series(run["data"]), "overlays": layers[0], "panels": layers[1], "explain": explain, "trades": _trades_records(run["trades"]),
         "overview": {"n_trades": n_trades, "total_return_pct": native.get("Return [%]"), "max_drawdown_pct": native.get("Max. Drawdown [%]"),
                      "win_rate_pct": native.get("Win Rate [%]")},
         "notes": run["notes"], "warnings": run_warnings(native, n_trades, "single", P["quality"]),

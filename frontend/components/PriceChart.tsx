@@ -4,6 +4,7 @@
 import { useMemo, useState } from 'react';
 import { ChartFrame, Plot, lineTrace, useTokens } from './Plot';
 import { Banner, Button, Chip, Input, LegendChip, Select } from './ui';
+import { Icon } from './Icons';
 import { api } from '@/lib/api';
 import { useApp } from '@/lib/state';
 import { EXIT_LABELS, isOpen } from '@/lib/analytics';
@@ -13,9 +14,12 @@ import type { Trade } from '@/lib/types';
 export interface PriceRun {
   price: { date: string; open: number; high: number; low: number; close: number; volume: number }[];
   trades: Trade[];
+  explain?: Record<string, { entry: Reason; exit: Reason }>;
   overlays?: { name: string; label: string; y: (number | null)[] }[];
   panels?: { title: string; levels: number[]; series: { name: string; label: string; y: (number | null)[] }[] }[];
 }
+export interface Reason { summary: string; signal_date: string | null; fill_date: string; fill_price: number; logic: string | null; kind?: string; items: { text: string; values: string; met: boolean }[] }
+const wrap = (txt: string, n = 62) => txt.replace(new RegExp(`(.{1,${n}})(\\s+|$)`, 'g'), '$1<br>').replace(/<br>$/, '');
 const key = (s: string) => (s.endsWith(' 00:00:00') ? s.slice(0, 10) : s);
 type Kind = 'candles' | 'ohlc' | 'line';
 
@@ -33,6 +37,7 @@ export function PriceChart({ run, height = 420, source }: { run: PriceRun; heigh
   const [kind, setKind] = useState<Kind>(bars <= 2500 ? 'candles' : 'line');
   const hasVolume = run.price.some(p => p.volume > 0);
   const [vol, setVol] = useState(hasVolume);
+  const [signals, setSignals] = useState(true);
   const [marks, setMarks] = useState(true); const [links, setLinks] = useState(true); const [labels, setLabels] = useState(false);
   const [off, setOff] = useState<Record<string, boolean>>({});
   const [jump, setJump] = useState<number | null>(null);
@@ -72,9 +77,12 @@ export function PriceChart({ run, height = 420, source }: { run: PriceRun; heigh
       }
     }
     if (marks) {
-      const detail = (tr: Trade, what: string, date: string, price: number) =>
-        `<b>${what}</b> · trade #${tr.TradeNo}<br>${date}<br>Fill price ${price.toFixed(2)} · ${Math.abs(tr.Size)} shares<br>` +
-        (what.startsWith('Buy') || what.startsWith('Sell short') ? `Entry signal: ${tr.Side === 'Long' ? 'long' : 'short'} rule, filled at the next open` : `Why: ${EXIT_LABELS[tr.ExitSignal] ?? tr.ExitSignal}<br>Net P&L ${inrSigned(tr.NetPnL, 2)} (${tr.ReturnPct.toFixed(2)}%)`);
+      const detail = (tr: Trade, what: string, date: string, price: number) => {
+        const ex = run.explain?.[String(tr.TradeNo)]; const isEntry = what.startsWith('Buy') || what.startsWith('Sell short');
+        const why = isEntry ? ex?.entry.summary : ex?.exit.summary;
+        return `<b>${what}</b> · trade #${tr.TradeNo}<br>${date} · ${Math.abs(tr.Size)} shares at ${price.toFixed(2)}<br>` +
+          (isEntry ? '' : `${EXIT_LABELS[tr.ExitSignal] ?? tr.ExitSignal} · net P&L ${inrSigned(tr.NetPnL, 2)} (${tr.ReturnPct.toFixed(2)}%)<br>`) + (why ? `<br><i>Why:</i> ${wrap(why)}` : '');
+      };
       const mk = (ts: Trade[], entry: boolean, long: boolean) => {
         if (!ts.length) return null;
         const act = entry ? (long ? 'Buy' : 'Sell short') : (long ? 'Sell' : 'Buy to cover');
@@ -93,6 +101,16 @@ export function PriceChart({ run, height = 420, source }: { run: PriceRun; heigh
       [mk(L, true, true), mk(L, false, true), mk(S, true, false), mk(S, false, false)].forEach(m => m && traces.push(m));
     }
 
+    if (signals && run.explain) {
+      const closeAt = new Map(x.map((k, i) => [k, run.price[i].close]));
+      for (const [which, color, sym] of [['entry', t.blue, 'circle-open'], ['exit', t.coral, 'x-thin-open']] as const) {
+        const rows = run.trades.map(tr => ({ tr, r: run.explain?.[String(tr.TradeNo)]?.[which] })).filter(o => o.r?.signal_date && closeAt.has(key(o.r.signal_date)));
+        if (!rows.length) continue;
+        traces.push({ type: 'scatter', mode: 'markers', name: which === 'entry' ? 'Entry signal' : 'Exit signal', x: rows.map(o => key(o.r!.signal_date!)), y: rows.map(o => closeAt.get(key(o.r!.signal_date!))),
+          marker: { symbol: sym, size: 10, color, line: { width: 2, color } },
+          customdata: rows.map(o => `<b>${which === 'entry' ? 'Entry' : 'Exit'} signal</b> · trade #${o.tr.TradeNo}<br>Rule fired at this bar's close; the order filled at the next open.<br><br>${wrap(o.r!.summary)}`), hovertemplate: '%{customdata}<extra></extra>' });
+      }
+    }
     // vertical layout: price on top, then volume, then indicator panels
     const extras: { id: string; h: number }[] = [];
     if (vol && hasVolume) extras.push({ id: 'vol', h: 0.12 });
@@ -136,7 +154,7 @@ export function PriceChart({ run, height = 420, source }: { run: PriceRun; heigh
       }
     }
     return { data: traces, layout: lay, totalHeight: height + extras.length * 110 };
-  }, [t, run, kind, vol, marks, links, labels, off, jump, x, intraday, overlays, panels, hasVolume, height]);
+  }, [t, run, kind, vol, marks, links, labels, signals, off, jump, x, intraday, overlays, panels, hasVolume, height]);
 
   const rows = useMemo(() => run.trades.flatMap(tr => [
     [key(tr.EntryTime), tr.Side === 'Long' ? 'Buy' : 'Sell short', tr.EntryPrice.toFixed(2), Math.abs(tr.Size), tr.TradeNo],
@@ -150,6 +168,7 @@ export function PriceChart({ run, height = 420, source }: { run: PriceRun; heigh
         </div>
         <div className="flex gap-[7px]" role="group" aria-label="Chart layers">
           <Chip active={marks} onClick={() => setMarks(v => !v)}>Buy / sell markers</Chip>
+          <Chip active={signals} onClick={() => setSignals(v => !v)}>Signal bars</Chip>
           <Chip active={links} onClick={() => setLinks(v => !v)}>Trade lines</Chip>
           <Chip active={labels} onClick={() => setLabels(v => !v)}>Labels</Chip>
           {hasVolume && <Chip active={vol} onClick={() => setVol(v => !v)}>Volume</Chip>}
@@ -177,11 +196,48 @@ export function PriceChart({ run, height = 420, source }: { run: PriceRun; heigh
       <ChartFrame columns={['Date', 'Action', 'Fill price', 'Shares', 'Trade']} rows={rows} caption="Buy and sell points">
         <Plot data={data} layout={layout} height={totalHeight} />
       </ChartFrame>
+      {jump != null && <TradeInspector trade={run.trades.find(r => r.TradeNo === jump)} explain={run.explain?.[String(jump)]}
+        onPrev={() => { const i = run.trades.findIndex(r => r.TradeNo === jump); if (i > 0) setJump(run.trades[i - 1].TradeNo); }}
+        onNext={() => { const i = run.trades.findIndex(r => r.TradeNo === jump); if (i < run.trades.length - 1) setJump(run.trades[i + 1].TradeNo); }} />}
+      {jump == null && run.trades.length > 0 && run.explain && Object.keys(run.explain).length > 0 && <p className="text-base13 text-body mt-3">Pick a trade in <strong>Jump to trade</strong> to see exactly why it entered and why it exited, with the numbers. Hovering a marker shows the same reason.</p>}
       <p className="text-chip text-muted mt-2">
         ▲ Buy and ▼ Sell sit at the exact fill price on the bar where the order filled, which is the open of the bar after the signal bar closed. Hollow markers are shorts; a hollow diamond is a position still open at the end of the test.
-        Dotted lines join each entry to its exit: green for a profit, red for a loss after costs. Drag to pan, scroll to zoom, double-click to reset.
+        Circles mark the bar whose close fired the signal. Dotted lines join each entry to its exit: green for a profit, red for a loss after costs. Drag to pan, scroll to zoom, double-click to reset.
         {run.price.length > 2500 && ' Long history: the line style is the default for speed; switch to Candles and zoom in for detail.'}
       </p>
     </div>
+  );
+}
+
+
+function ReasonCard({ title, r }: { title: string; r?: Reason }) {
+  if (!r) return null;
+  return (
+    <div className="border border-line rounded-pill p-3 bg-surface min-w-0">
+      <h4 className="font-semibold mb-1">{title}</h4>
+      <p className="text-base13 text-body mb-2">{r.summary}</p>
+      {r.items.length > 0 && <>
+        <p className="text-chip text-muted mb-1">{r.logic === 'OR' ? 'Any one of these conditions is enough (OR).' : r.logic === 'NOT' ? 'None of these may be true (NOT).' : 'All of these had to be true (AND).'} Values are from the signal bar.</p>
+        <ul className="grid gap-1">{r.items.map((i, k) => (
+          <li key={k} className="flex gap-2 items-start text-base13">
+            <Icon name={i.met ? 'check' : 'cross'} size={14} className={i.met ? 'text-gain mt-[3px]' : 'text-muted mt-[3px]'} />
+            <span className="min-w-0"><span className={i.met ? 'text-text' : 'text-muted'}>{i.text}</span><br /><span className="text-chip text-muted num break-words">{i.values}</span></span>
+          </li>))}</ul></>}
+    </div>
+  );
+}
+
+function TradeInspector({ trade, explain, onPrev, onNext }: { trade?: Trade; explain?: { entry: Reason; exit: Reason }; onPrev: () => void; onNext: () => void }) {
+  if (!trade) return null;
+  return (
+    <section className="mt-4 border border-line rounded-pill p-3 bg-canvas" aria-label={`Why trade ${trade.TradeNo} happened`}>
+      <div className="flex flex-wrap items-center gap-3 mb-3">
+        <h3 className="text-section font-semibold">Trade #{trade.TradeNo}: {trade.Side === 'Long' ? 'Buy' : 'Sell short'} {Math.abs(trade.Size)} shares</h3>
+        <span className={`num text-base13 ${trade.NetPnL >= 0 ? 'text-gain' : 'text-loss'}`}>{trade.NetPnL >= 0 ? '▲' : '▼'} {inrSigned(trade.NetPnL, 2)} ({trade.ReturnPct.toFixed(2)}%) after costs</span>
+        <span className="flex-1" /><Button onClick={onPrev}>Previous trade</Button><Button onClick={onNext}>Next trade</Button>
+      </div>
+      {explain ? <div className="grid lg:grid-cols-2 gap-3"><ReasonCard title="Why we entered" r={explain.entry} /><ReasonCard title="Why we exited" r={explain.exit} /></div>
+        : <p className="text-body">No explanation is stored for this trade.</p>}
+    </section>
   );
 }

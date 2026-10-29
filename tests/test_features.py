@@ -119,3 +119,40 @@ def test_indicator_series_endpoint_matches_direct_calculation(tmp_path, monkeypa
     assert c.post("/api/indicators/series", json={**body, "indicator": {"name": "nope"}}).status_code == 422
     assert c.post("/api/indicators/series", json={**body, "indicator": {"name": "sma", "params": {"period": -3}}}).status_code == 422
     assert c.post("/api/indicators/series", json={**body, "indicator": {"name": "beta", "params": {}}}).status_code == 422   # needs a benchmark
+
+
+def test_every_trade_gets_a_reason_with_real_numbers(tmp_path):
+    run = execute_backtest(request_sma(), "e", tmp_path)["runs"][0]
+    assert run["trades"] and set(run["explain"]) == {str(t["TradeNo"]) for t in run["trades"]}
+    df = pd.DataFrame(run["price"]).assign(date=lambda d: d.date.str[:10]).set_index("date")
+    for t in run["trades"]:
+        e = run["explain"][str(t["TradeNo"])]["entry"]
+        assert t["EntryWhy"] == e["summary"] and "crosses above" in e["summary"]
+        assert e["signal_date"] < e["fill_date"]                              # decided on one close, filled at a later open
+        assert e["fill_price"] == pytest.approx(t["EntryPrice"])
+        assert all(i["met"] for i in e["items"]) and e["items"][0]["values"]
+        assert df.loc[e["fill_date"][:10], "open"] * 1.0005 == pytest.approx(t["EntryPrice"], rel=1e-6)
+
+
+def test_cross_reason_numbers_really_cross(tmp_path):
+    """The previous-bar and current-bar values quoted in the reason must straddle each other."""
+    import re
+    run = execute_backtest(request_sma(), "c", tmp_path)["runs"][0]
+    for ex in run["explain"].values():
+        v = ex["entry"]["items"][0]["values"].replace(",", "")
+        a, b, pa, pb = map(float, re.findall(r"-?\d+\.\d+", v))
+        assert a > b and pa <= pb
+
+
+def test_stop_and_trailing_reasons_name_the_level(tmp_path):
+    r = request_sma()
+    r["strategy"]["risk"] = {"stop_loss_pct": 4.0, "take_profit_pct": None, "max_holding_bars": None, "trailing_stop_pct": None, "cooldown_bars": None}
+    run = execute_backtest(r, "s", tmp_path)["runs"][0]
+    stops = [t for t in run["trades"] if t["ExitSignal"] == "stop_loss"]
+    assert stops and all("Stop-loss hit" in run["explain"][str(t["TradeNo"])]["exit"]["summary"] for t in stops)
+    assert all(t["ExitWhy"] for t in run["trades"])
+
+
+def request_sma():
+    s = build_preset("sma_crossover", {}, {}); s["instrument"] = "EXP.NS"
+    return {"strategy": s, "data": {"provider": "synthetic_demo", "start": "2020-01-01", "end": "2023-12-31"}, "evaluation": {"mode": "single"}}

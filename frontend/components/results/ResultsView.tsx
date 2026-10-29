@@ -36,14 +36,16 @@ function ExportMenu({ result, runLabel }: { result: Result; runLabel: string }) 
       const res = await fetch(downloadUrl(result.id, fmt, runLabel));
       if (!res.ok) throw new Error((await res.text()).slice(0, 200));
       const blob = await res.blob(); const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob); a.download = `${result.id}_${name}`; a.click(); URL.revokeObjectURL(a.href);
-      toast(`${name} downloaded.`);
+      a.href = URL.createObjectURL(blob); a.download = `${result.id}_${name}`; a.style.display = 'none';
+      document.body.appendChild(a); a.click();                         // attached to the page: some browsers ignore a detached link
+      setTimeout(() => { a.remove(); URL.revokeObjectURL(a.href); }, 30000);   // revoking at once can cancel the save
+      toast(`${name} downloaded. Check your Downloads folder.`);
     } catch (e: any) { setFailed(fmt); toast(`Export failed: ${e.message}`, 'error'); } finally { setBusy(null); }
   };
   return (
     <Menu trigger={({ toggle }) => <Button onClick={toggle} aria-haspopup="menu">Download report</Button>}>
       {close => <>
-        {FORMATS.map(([f, label, name]) => <MenuItem key={f} disabled={!!busy} onClick={() => { go(f, name); close(); }}>{label}{failed === f ? ' (retry)' : ''}</MenuItem>)}
+        {FORMATS.map(([f, label, name]) => <MenuItem key={f} disabled={!!busy} onClick={async () => { await go(f, name); close(); }}>{busy === f ? 'Preparing…' : label}{failed === f ? ' (retry)' : ''}</MenuItem>)}
         {busy && <div className="px-3 pb-2"><ProgressBar value={60} /></div>}
       </>}
     </Menu>
