@@ -6,6 +6,10 @@ A backtest is a simulation of the past, not a forecast, and nothing here implies
 
 ## Run it
 
+**One click:** double-click `start.bat` on Windows (or run `./start.sh` on macOS/Linux). The first run installs everything and builds the web app; after that it starts in seconds and opens your browser. Close the window to stop it.
+
+Manual steps:
+
 ```bash
 pip install -r requirements.txt
 cd frontend && npm install && npm run build && cd ..     # builds the web app into frontend/out
