@@ -56,7 +56,7 @@ export function EquityTab({ result, run }: { result: Result; run: Run }) {
         <EquityChart result={result} run={run} />
         <p className="text-chip text-muted mt-3">Peak equity {inr(run.native_stats['Equity Peak [$]'])}. Strategy {ratio(m.total_return_pct)}% return vs executable buy and hold {ratio(m.buy_hold_return_executable_pct)}% with the same costs. Dots mark trade exits.</p>
       </>}
-      {sub === 'price' && <PriceChart run={run as any} />}
+      {sub === 'price' && <PriceChart run={run as any} source={{ instrument: result.strategy.instrument, benchmark: result.strategy.benchmark, timeframe: result.strategy.timeframe, data: result.request?.data ?? {}, start: run.start.slice(0, 10), end: run.end.slice(0, 10) }} />}
       {sub === 'native' && (run.native_html_path ? <iframe title="Native backtesting.py chart" src={url} className="w-full h-[640px] border border-line bg-white" /> : <Banner kind="warn">The native interactive chart was not generated for this run. {run.notes.find(n => n.includes('Native')) ?? ''}</Banner>)}
     </div>
   );

@@ -121,7 +121,7 @@ export default function Builder() {
             <span>Max drawdown <strong>{preview.overview.max_drawdown_pct == null ? 'n/a' : preview.overview.max_drawdown_pct.toFixed(1) + '%'}</strong></span>
           </div>
           {[...preview.warnings, ...preview.notes, ...preview.data_quality_warnings].slice(0, 4).map((w: string, i: number) => <Banner key={i} kind="warn">{w}</Banner>)}
-          <PriceChart run={preview} />
+          <PriceChart run={preview} source={{ instrument: strategy.instrument, benchmark: strategy.benchmark, timeframe: strategy.timeframe ?? '1d', data: { ...data, refresh: false }, start: preview.start.slice(0, 10), end: preview.end.slice(0, 10) }} />
         </>}
       </div>
     </Card>

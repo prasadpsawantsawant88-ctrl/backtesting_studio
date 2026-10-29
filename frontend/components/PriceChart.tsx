@@ -3,7 +3,9 @@
 // drawn at the exact fill bar and fill price. Reads the stored run only; nothing is recomputed here.
 import { useMemo, useState } from 'react';
 import { ChartFrame, Plot, lineTrace, useTokens } from './Plot';
-import { Chip, LegendChip, Select } from './ui';
+import { Banner, Button, Chip, Input, LegendChip, Select } from './ui';
+import { api } from '@/lib/api';
+import { useApp } from '@/lib/state';
 import { EXIT_LABELS, isOpen } from '@/lib/analytics';
 import { inr, inrSigned } from '@/lib/format';
 import type { Trade } from '@/lib/types';
@@ -17,8 +19,16 @@ export interface PriceRun {
 const key = (s: string) => (s.endsWith(' 00:00:00') ? s.slice(0, 10) : s);
 type Kind = 'candles' | 'ohlc' | 'line';
 
-export function PriceChart({ run, height = 420 }: { run: PriceRun; height?: number }) {
+export interface IndicatorSource { instrument: string; benchmark?: string | null; timeframe: string; data: Record<string, any>; start: string; end: string }
+type Extra = { label: string; name: string; overlay: boolean; y: (number | null)[] };
+
+export function PriceChart({ run, height = 420, source }: { run: PriceRun; height?: number; source?: IndicatorSource }) {
   const t = useTokens();
+  const { catalog, catalogMap } = useApp();
+  const [extras, setExtras] = useState<Extra[]>([]);
+  const [pick, setPick] = useState('sma'); const [pickParams, setPickParams] = useState<Record<string, number>>({});
+  const [adding, setAdding] = useState(false); const [addError, setAddError] = useState<string | null>(null);
+  const spec = catalogMap[pick];
   const bars = run.price.length;
   const [kind, setKind] = useState<Kind>(bars <= 2500 ? 'candles' : 'line');
   const hasVolume = run.price.some(p => p.volume > 0);
@@ -30,7 +40,18 @@ export function PriceChart({ run, height = 420 }: { run: PriceRun; height?: numb
   const x = useMemo(() => run.price.map(p => key(p.date)), [run.price]);
   const intraday = x.length > 0 && x.some(d => d.length > 10);
   const palette = [t.blue, t.plum, t.yellow, t.sage, t.coral, t.ink].map(c => c || '#888');
-  const overlays = run.overlays ?? []; const panels = run.panels ?? [];
+  const overlays = useMemo(() => [...(run.overlays ?? []), ...extras.filter(e => e.overlay)], [run.overlays, extras]);
+  const panels = useMemo(() => [...(run.panels ?? []), ...extras.filter(e => !e.overlay).map(e => ({ title: e.label, levels: [] as number[], series: [{ name: e.name, label: e.label, y: e.y }] }))].slice(0, 5), [run.panels, extras]);
+  const addIndicator = async () => {
+    if (!source) return;
+    setAdding(true); setAddError(null);
+    try {
+      const r = await api('/api/indicators/series', { method: 'POST', body: { ...source, indicator: { name: pick, params: { ...(spec?.params ?? {}), ...pickParams } } } });
+      const byDate = new Map<string, number | null>(r.x.map((d: string, i: number) => [key(d), r.y[i]]));
+      if (extras.some(e => e.label === r.label)) { setAddError(`${r.label} is already on the chart.`); return; }
+      setExtras(e => [...e, { label: r.label, name: r.name, overlay: r.overlay, y: x.map(k => byDate.get(k) ?? null) }]);
+    } catch (e: any) { setAddError(e.message); } finally { setAdding(false); }
+  };
 
   const { data, layout, totalHeight } = useMemo(() => {
     if (!t.grid) return { data: [], layout: {}, totalHeight: height };
@@ -139,6 +160,18 @@ export function PriceChart({ run, height = 420 }: { run: PriceRun; height?: numb
             {run.trades.map(tr => <option key={tr.TradeNo} value={tr.TradeNo}>#{tr.TradeNo} {key(tr.EntryTime).slice(0, 10)} {tr.NetPnL >= 0 ? '▲' : '▼'} {inrSigned(tr.NetPnL)}</option>)}
           </Select></label>}
       </div>
+      {source && <div className="flex flex-wrap items-end gap-2 mb-3" aria-label="Add an indicator to the chart">
+        <label className="text-base13 text-body">Add indicator
+          <Select className="!w-[200px]" value={pick} onChange={e => { setPick(e.target.value); setPickParams({}); }}>
+            {Array.from(new Set(catalog.filter(c => c.name !== 'volume' && !['close', 'open', 'high', 'low'].includes(c.name)).map(c => c.group))).map(g =>
+              <optgroup key={g} label={g}>{catalog.filter(c => c.group === g && c.name !== 'volume' && !['close', 'open', 'high', 'low'].includes(c.name)).map(c => <option key={c.name} value={c.name}>{c.name}</option>)}</optgroup>)}
+          </Select></label>
+        {spec && Object.entries(spec.params).map(([k, d]) => <label key={k} className="text-chip text-muted">{k}<Input type="number" min={1} step="any" className="!w-[74px]" value={pickParams[k] ?? (d as number)} onChange={e => setPickParams(v => ({ ...v, [k]: +e.target.value }))} /></label>)}
+        <Button disabled={adding} onClick={addIndicator}>{adding ? 'Adding…' : 'Add to chart'}</Button>
+        {extras.map((e, i) => <Chip key={e.label} active onClick={() => setExtras(x2 => x2.filter((_, j) => j !== i))}>{e.label} ×</Chip>)}
+        {spec && <span className="basis-full text-chip text-muted">{spec.desc}. {spec.overlay ? 'Drawn on the price chart.' : 'Drawn in its own panel below.'}</span>}
+      </div>}
+      {addError && <div className="mb-2"><Banner kind="warn" onClose={() => setAddError(null)}>{addError}</Banner></div>}
       {overlays.length > 0 && <div className="flex flex-wrap gap-[7px] mb-2" aria-label="Indicator overlays">
         {overlays.map((o, i) => <LegendChip key={o.label} color={palette[i % palette.length]} label={o.label} off={off['o' + i]} onClick={() => setOff(s => ({ ...s, ['o' + i]: !s['o' + i] }))} />)}</div>}
       <ChartFrame columns={['Date', 'Action', 'Fill price', 'Shares', 'Trade']} rows={rows} caption="Buy and sell points">

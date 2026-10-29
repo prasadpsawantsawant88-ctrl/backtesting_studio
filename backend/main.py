@@ -152,6 +152,56 @@ def preview(body: dict = Body(...)):
         raise HTTPException(422, str(exc))
 
 
+@app.post("/api/indicators/series")
+def indicator_series(body: dict = Body(...)):
+    """Any catalogue indicator for the chart, calculated on the same data and cut to the chart's date range.
+    Uses only bars up to the range end, so nothing after it can influence a value."""
+    import pandas as pd
+    from datetime import timedelta
+    from .backtest_engine import clean_bt_ohlc
+    from .indicators import CATALOG, compute_indicator
+    ind = body.get("indicator") or {}
+    name = ind.get("name")
+    if name not in CATALOG:
+        raise HTTPException(422, f"Unknown indicator '{name}'.")
+    spec = CATALOG[name]
+    params = {**spec["params"], **(ind.get("params") or {})}
+    for k, v in params.items():
+        if k not in spec["params"] or not isinstance(v, (int, float)) or not (0 < v <= 1000):
+            raise HTTPException(422, f"Parameter '{k}' must be a positive number up to 1000.")
+    data, interval = body.get("data") or {}, body.get("timeframe", "1d")
+    symbol, start, end = body.get("instrument"), body.get("start"), body.get("end")
+    if not symbol or not start or not end:
+        raise HTTPException(422, "instrument, start and end are required.")
+    # Fetch exactly the range the original run fetched (data.start/end), so values match the prices on screen.
+    f_start, f_end = data.get("start") or start, data.get("end") or end
+    fetch_start = (pd.Timestamp(f_start) - timedelta(days=730)).date().isoformat() if interval in ("1d", "1wk") else f_start
+    fetch_end = (pd.Timestamp(f_end) + timedelta(days=1)).date().isoformat()
+    try:
+        raw, _ = load_history(symbol, fetch_start, fetch_end, interval,
+                              data.get("provider", "yfinance"), data.get("adjusted", True), False)
+        bench = None
+        if spec.get("needs_benchmark"):
+            if not body.get("benchmark"):
+                raise HTTPException(422, f"'{name}' needs a benchmark. Set one in the strategy first.")
+            bench = clean_bt_ohlc(load_history(body["benchmark"], fetch_start, fetch_end, interval,
+                                               data.get("provider", "yfinance"), data.get("adjusted", True), False)[0])
+    except DataError as exc:
+        raise HTTPException(422, str(exc))
+    hist = clean_bt_ohlc(raw)
+    hist = hist.loc[hist.index <= pd.Timestamp(end) + timedelta(hours=23, minutes=59)]     # nothing after the chart's end is used
+    if spec.get("needs_volume") and hist["Volume"].abs().sum() == 0:
+        raise HTTPException(422, f"'{name}' needs volume data, which this instrument does not have.")
+    try:
+        y = compute_indicator(hist, name, params, bench).replace([float("inf"), float("-inf")], float("nan"))
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+    y = y.loc[(y.index >= pd.Timestamp(start)) & (y.index <= pd.Timestamp(end) + timedelta(hours=23, minutes=59))]
+    vals = ",".join(f"{v:g}" for v in params.values())
+    return {"name": name, "label": f"{name}({vals})" if vals else name, "overlay": bool(spec.get("overlay")),
+            "x": [str(d) for d in y.index], "y": [None if pd.isna(v) else float(v) for v in y.to_numpy()]}
+
+
 @app.get("/api/strategies/{sid}")
 def get_strategy(sid: int):
     s = database.get_strategy(sid)

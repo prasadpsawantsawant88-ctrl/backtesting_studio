@@ -101,3 +101,21 @@ def test_preview_endpoint_rejects_bad_strategy(tmp_path, monkeypatch):
     assert ok.status_code == 200 and ok.json()["trades"]
     bad = request(); bad["strategy"]["entry_rules"]["conditions"] = []
     assert c.post("/api/strategies/preview", json=bad).status_code == 422
+
+
+def test_indicator_series_endpoint_matches_direct_calculation(tmp_path, monkeypatch):
+    from backend import database
+    from backend.backtest_engine import clean_bt_ohlc
+    from backend.data_provider import load_history
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "t.db"); database.init_db()
+    from backend.main import app
+    c = TestClient(app)
+    body = {"instrument": "ZZ.NS", "timeframe": "1d", "data": {"provider": "synthetic_demo", "start": "2022-01-03", "end": "2022-12-30"}, "start": "2022-01-03", "end": "2022-12-30", "indicator": {"name": "wma", "params": {"period": 10}}}
+    r = c.post("/api/indicators/series", json=body).json()
+    raw, _ = load_history("ZZ.NS", "2020-01-04", "2022-12-31", "1d", "synthetic_demo", True, False)
+    want = compute_indicator(clean_bt_ohlc(raw), "wma", {"period": 10})
+    first = pd.Timestamp(r["x"][0]); assert r["overlay"] is True and r["label"] == "wma(10)"
+    assert r["y"][0] == pytest.approx(want.loc[first], rel=1e-9)      # warm-up history is used, so the first bar already has a value
+    assert c.post("/api/indicators/series", json={**body, "indicator": {"name": "nope"}}).status_code == 422
+    assert c.post("/api/indicators/series", json={**body, "indicator": {"name": "sma", "params": {"period": -3}}}).status_code == 422
+    assert c.post("/api/indicators/series", json={**body, "indicator": {"name": "beta", "params": {}}}).status_code == 422   # needs a benchmark
