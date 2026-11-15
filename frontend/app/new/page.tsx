@@ -15,7 +15,7 @@ export default function Wizard() {
   const app = useApp(); const { strategy, setStrategy, data, setData, evaluation, setEvaluation, asset, setAsset, presets, toast, ready } = app;
   const router = useRouter();
   const [step, setStep] = useState(0);
-  const [q, setQ] = useState(''); const [type, setType] = useState(''); const [live, setLive] = useState(false);
+  const [q, setQ] = useState(''); const [type, setType] = useState(''); const [live, setLive] = useState(true);
   const [found, setFound] = useState<{ results: Asset[]; facets: any; live_error?: string } | null>(null);
   const [quality, setQuality] = useState<any>(null); const [qLoading, setQLoading] = useState(false); const [qError, setQError] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState(false);
@@ -65,11 +65,11 @@ export default function Wizard() {
           <div className="grid sm:grid-cols-[1fr_180px_auto] gap-3 items-end">
             <Field label="Search by symbol or name"><Input value={q} placeholder="e.g. RELIANCE or Nifty" onChange={e => setQ(e.target.value)} /></Field>
             <Field label="Type"><Select value={type} onChange={e => setType(e.target.value)}><option value="">All types</option>{(found?.facets?.type ?? []).map((t: string) => <option key={t}>{t}</option>)}</Select></Field>
-            <label className="flex items-center gap-2 text-base13 h-[31px]"><input type="checkbox" checked={live} onChange={e => setLive(e.target.checked)} />Include live provider search</label>
+            <label className="flex items-center gap-2 text-base13 h-[31px]"><input type="checkbox" checked={live} onChange={e => setLive(e.target.checked)} />Also search Yahoo Finance (all listed companies)</label>
           </div>
           {found?.live_error && <Banner kind="warn">{found.live_error}</Banner>}
           <div className="border border-line max-h-[300px] overflow-auto divide-y divide-line" role="listbox" aria-label="Assets">
-            {found == null ? <div className="p-3"><Skeleton h={20} /></div> : found.results.length === 0 ? <p className="p-4 text-body">No assets match. You can type any provider symbol below.</p> :
+            {found == null ? <div className="p-3"><Skeleton h={20} /></div> : found.results.length === 0 ? <p className="p-4 text-body">No match in the built-in list. Any company works: type its Yahoo Finance symbol in 'Selected symbol' below (NSE stocks end in .NS, BSE in .BO, e.g. TATAMOTORS.NS).</p> :
               found.results.map(a => (
                 <button key={a.symbol} role="option" aria-selected={asset?.symbol === a.symbol} onClick={() => pick(a)} className={`w-full text-left px-3 py-2 flex gap-3 items-center hover:bg-canvas ${asset?.symbol === a.symbol ? 'bg-nav-active' : ''}`}>
                   <span className="font-semibold w-[150px] shrink-0 truncate">{a.symbol}</span><span className="flex-1 truncate text-body">{a.name}</span>

@@ -37,15 +37,15 @@ def search_assets(q: str = "", type: str = "", sector: str = "", exchange: str =
     if live and len(ql) >= 2:
         try:
             import yfinance as yf
-            for r in (yf.Search(q, max_results=8).quotes or []):
+            for r in (yf.Search(q, max_results=15).quotes or []):
                 if not any(h["symbol"] == r.get("symbol") for h in hits):
                     live_hits.append({"symbol": r.get("symbol"), "name": r.get("shortname") or r.get("longname") or "", "exchange": r.get("exchDisp", ""),
                                       "type": str(r.get("quoteType", "")).lower(), "sector": r.get("sector", ""), "market": "", "tradable": None,
                                       "note": "Live provider search result; check the instrument type before treating it as tradable."})
         except Exception as exc:
             live_hits = []
-            return {"results": hits[:50], "live_error": f"Live search unavailable: {exc}", "facets": _facets()}
-    return {"results": (hits + live_hits)[:50], "facets": _facets()}
+            return {"results": hits[:100], "live_error": f"Live search unavailable ({type(exc).__name__}). Showing the built-in list only: you can still type any Yahoo symbol, e.g. NSE stocks end in .NS (TATAMOTORS.NS).", "facets": _facets()}
+    return {"results": (hits + live_hits)[:100], "facets": _facets()}
 
 
 def _facets():
