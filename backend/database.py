@@ -22,6 +22,7 @@ def init_db():
             id TEXT PRIMARY KEY, created_at TEXT, name TEXT, instrument TEXT, status TEXT, error TEXT, result_json TEXT);
         CREATE TABLE IF NOT EXISTS strategies (
             id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, version INTEGER, created_at TEXT, definition_json TEXT);
+        CREATE TABLE IF NOT EXISTS batches (id TEXT PRIMARY KEY, created_at TEXT, summary_json TEXT);
         CREATE TABLE IF NOT EXISTS watchlist (symbol TEXT PRIMARY KEY, added_at TEXT);
         """)
         cols = [r["name"] for r in c.execute("PRAGMA table_info(backtests)")]
@@ -55,6 +56,17 @@ def list_backtests(limit=100):
     with _lock, _conn() as c:
         rows = c.execute("SELECT id, created_at, name, instrument, status, error FROM backtests WHERE synthetic=0 ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()
     return [dict(r) for r in rows]
+
+
+def save_batch(bid, summary):
+    with _lock, _conn() as c:
+        c.execute("INSERT OR REPLACE INTO batches (id, created_at, summary_json) VALUES (?,?,?)", (bid, now(), json.dumps(summary)))
+
+
+def get_batch(bid):
+    with _lock, _conn() as c:
+        r = c.execute("SELECT summary_json FROM batches WHERE id=?", (bid,)).fetchone()
+    return json.loads(r["summary_json"]) if r else None
 
 
 def delete_backtest(bid):

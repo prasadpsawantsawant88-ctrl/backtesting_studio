@@ -11,6 +11,43 @@ import type { Asset } from '@/lib/types';
 
 const STEPS = [['asset', 'Asset'], ['strategy', 'Strategy'], ['capital', 'Capital and costs'], ['period', 'Evaluation period'], ['review', 'Review and run']];
 
+const SECTIONS = ['Indicator strategies', 'Candlestick strategies', 'Rule templates'];
+
+function MultiPicker({ presets, saved, picked, setPicked, pq, setPq, psec, setPsec }: any) {
+  const sectionOf = (p: any) => p.section ?? 'Indicator strategies';
+  const shown = presets.filter((p: any) => (psec === 'All' || sectionOf(p) === psec) && (!pq || `${p.name} ${p.family} ${p.desc}`.toLowerCase().includes(pq.toLowerCase())));
+  const toggle = (k: string) => setPicked((x: string[]) => (x.includes(k) ? x.filter(y => y !== k) : [...x, k]));
+  const addAll = (keys: string[]) => setPicked((x: string[]) => [...x, ...keys.filter(k => !x.includes(k))]);
+  const allKeys = [...presets.map((p: any) => 'p:' + p.id), ...saved.map((v: any) => 's:' + v.id)];
+  const shownKeys = shown.map((p: any) => 'p:' + p.id);
+  const allShownPicked = shownKeys.length > 0 && shownKeys.every((k: string) => picked.includes(k));
+  return (
+    <div className="grid gap-3">
+      <div className="flex gap-2 flex-wrap items-end">
+        <label className="text-chip text-muted">Search<Input value={pq} placeholder="e.g. hammer, RSI, breakout" onChange={e => setPq(e.target.value)} /></label>
+        <Button variant="primary" onClick={() => addAll(allKeys)}>Select all ({allKeys.length})</Button>
+        <Button onClick={() => (allShownPicked ? setPicked((x: string[]) => x.filter(k => !shownKeys.includes(k))) : addAll(shownKeys))} disabled={shownKeys.length === 0}>{allShownPicked ? 'Unselect' : 'Select'} the {shownKeys.length} shown</Button>
+        <Button onClick={() => setPicked([])} disabled={picked.length === 0}>Clear selection</Button>
+        <span className="text-base13 text-body" role="status">{picked.length} selected</span>
+      </div>
+      <div className="flex gap-[7px] flex-wrap" role="group" aria-label="Section">
+        {['All', ...SECTIONS].map(sec => <Chip key={sec} active={psec === sec} onClick={() => setPsec(sec)}>{sec}{sec === 'All' ? '' : ` (${presets.filter((p: any) => sectionOf(p) === sec).length})`}</Chip>)}
+      </div>
+      {saved.length > 0 && (psec === 'All') && !pq && <div><h3 className="font-semibold mb-2">Your saved strategies</h3><div className="flex flex-wrap gap-2">{saved.map((v: any) => (
+        <label key={v.id} className={`flex items-center gap-2 border rounded-pill px-3 py-1.5 cursor-pointer ${picked.includes('s:' + v.id) ? 'border-primary bg-nav-active' : 'border-line bg-surface'}`}>
+          <input type="checkbox" checked={picked.includes('s:' + v.id)} onChange={() => toggle('s:' + v.id)} />{v.name} v{v.version}</label>))}</div></div>}
+      <p className="text-chip text-muted">Each preset runs with its default settings. To tune one, use it as a template in the Strategy library or builder and save it, then it appears under your saved strategies.</p>
+      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        {shown.map((p: any) => { const on = picked.includes('p:' + p.id); return (
+          <label key={p.id} className={`text-left border rounded-pill p-3 cursor-pointer flex gap-2 items-start ${on ? 'border-primary bg-nav-active' : 'border-line bg-surface hover:border-tab-line'}`}>
+            <input type="checkbox" className="mt-1" checked={on} onChange={() => toggle('p:' + p.id)} />
+            <span><span className="font-semibold block">{p.name}</span><span className="text-chip text-muted block">{p.family} · {p.mode === 'long_short' ? 'long and short' : 'long only'}</span><span className="text-base13 text-body block mt-1">{p.desc}</span></span>
+          </label>); })}
+      </div>
+      {shown.length === 0 && <p className="text-body">No presets match that search.</p>}
+    </div>);
+}
+
 export default function Wizard() {
   const app = useApp(); const { strategy, setStrategy, data, setData, evaluation, setEvaluation, asset, setAsset, presets, toast, ready } = app;
   const router = useRouter();
@@ -19,6 +56,9 @@ export default function Wizard() {
   const [found, setFound] = useState<{ results: Asset[]; facets: any; live_error?: string } | null>(null);
   const [quality, setQuality] = useState<any>(null); const [qLoading, setQLoading] = useState(false); const [qError, setQError] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState(false);
+  const [multi, setMulti] = useState(false);                         // run many strategies at once
+  const [picked, setPicked] = useState<string[]>([]);                // 'p:<preset id>' or 's:<saved id>'
+  const [pq, setPq] = useState(''); const [psec, setPsec] = useState('All');
   const [saved, setSaved] = useState<any[]>([]);
   useEffect(() => { api('/api/strategies').then(setSaved).catch(() => {}); }, []);
   const [job, setJob] = useState<{ id: string; progress: number; message: string; status: string } | null>(null);
@@ -40,6 +80,17 @@ export default function Wizard() {
   const run = async () => {
     setRunError(null); started.current = Date.now(); setElapsed(0);
     try {
+      if (multi) {
+        const items = picked.map(k => (k[0] === 'p' ? { preset: k.slice(2) } : { saved_id: +k.slice(2) }));
+        const { id } = await api('/api/backtests/batch', { method: 'POST', body: { base: strategy, items, data, evaluation } });
+        setJob({ id, progress: 0, message: 'Queued', status: 'queued' });
+        for (;;) {
+          await new Promise(r => setTimeout(r, 900));
+          const b = await api(`/api/batches/${id}`); setJob({ id, progress: b.progress, message: b.message, status: b.status });
+          if (b.status === 'done' || b.status === 'cancelled') { router.push(`/batch/?id=${id}`); return; }
+          if (b.status === 'failed') { setRunError(b.message); return; }
+        }
+      }
       const { id } = await api('/api/backtests', { method: 'POST', body: { strategy, data, evaluation } });
       setJob({ id, progress: 0, message: 'Queued', status: 'queued' });
       for (;;) {
@@ -51,7 +102,7 @@ export default function Wizard() {
     } catch (e: any) { setRunError(e.message); setJob(null); }
   };
   const running = !!job && !['failed', 'cancelled', 'done'].includes(job.status);
-  const stepDone = [instrumentKnown, !!strategy.entry_rules?.conditions?.length, strategy.initial_capital > 0, !!data.start && !!data.end, false];
+  const stepDone = [instrumentKnown, multi ? picked.length > 0 : !!strategy.entry_rules?.conditions?.length, strategy.initial_capital > 0, !!data.start && !!data.end, false];
   const cur = STEPS[step][0];
   const validRange = data.start && data.end && data.end > data.start;
 
@@ -92,15 +143,20 @@ export default function Wizard() {
 
         {cur === 'strategy' && <>
           <Section title="Choose a strategy" right={<Link href="/builder/" className="text-primary underline text-base13">Open strategy builder</Link>} />
-          <p className="text-body">Current: <strong>{strategy.name}</strong>{strategy.preset ? ` (unchanged preset: ${strategy.preset})` : ' (your own rules)'}. Backtests use exactly the rules shown in the builder. Pick a saved strategy or a preset below, or edit the rules in the builder.</p>
-          {saved.length > 0 && <div><h3 className="font-semibold mb-2">Your saved strategies</h3><div className="flex flex-wrap gap-2">{saved.map(sv => (
+          <div className="flex gap-2 flex-wrap items-center" role="group" aria-label="How many strategies">
+            <Chip active={!multi} onClick={() => setMulti(false)}>One strategy</Chip>
+            <Chip active={multi} onClick={() => setMulti(true)}>Several strategies at once{multi && picked.length > 0 ? ` (${picked.length} selected)` : ''}</Chip>
+          </div>
+          {!multi && <p className="text-body">Current: <strong>{strategy.name}</strong>{strategy.preset ? ` (unchanged preset: ${strategy.preset})` : ' (your own rules)'}. Backtests use exactly the rules shown in the builder. Pick a saved strategy or a preset below, or edit the rules in the builder.</p>}
+          {multi && <MultiPicker presets={presets} saved={saved} picked={picked} setPicked={setPicked} pq={pq} setPq={setPq} psec={psec} setPsec={setPsec} />}
+          {!multi && saved.length > 0 && <div><h3 className="font-semibold mb-2">Your saved strategies</h3><div className="flex flex-wrap gap-2">{saved.map(sv => (
             <Button key={sv.id} onClick={async () => { try { const r = await api(`/api/strategies/${sv.id}`); setStrategy(s => ({ ...r.definition, instrument: r.definition.instrument || s.instrument, benchmark: r.definition.benchmark ?? s.benchmark })); toast(`Loaded ${sv.name} v${sv.version}.`); } catch (e: any) { toast(e.message, 'error'); } }}>{sv.name} v{sv.version}</Button>))}</div></div>}
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {!multi && <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {presets.map(p => (
               <button key={p.id} onClick={() => app.loadPreset(p.id).then(() => toast(`Loaded ${p.name}.`)).catch(e => toast(e.message, 'error'))}
                 className={`text-left border rounded-pill p-3 hover:border-tab-line ${strategy.preset === p.id ? 'border-primary bg-nav-active' : 'border-line bg-surface'}`}>
-                <div className="font-semibold">{p.name}</div><div className="text-chip text-muted">{p.family}</div><div className="text-base13 text-body mt-1">{p.desc}</div></button>))}
-          </div>
+                <div className="font-semibold">{p.name}</div><div className="text-chip text-muted">{p.section ? `${p.section} · ` : ''}{p.family}</div><div className="text-base13 text-body mt-1">{p.desc}</div></button>))}
+          </div>}
           <div className="border border-line rounded-pill p-3 text-muted" aria-disabled>
             <strong>Advanced strategy (Python plugin)</strong> is not available in this version. Custom code is never executed; use the no-code builder instead.</div>
         </>}
@@ -136,19 +192,20 @@ export default function Wizard() {
         {cur === 'review' && <>
           <Section title="Review and run" />
           <div className="border border-line text-[13px]"><table className="w-full"><tbody>
-            {([['Asset', `${strategy.instrument || 'none chosen'}${strategy.benchmark ? `, benchmark ${strategy.benchmark}` : ''}`], ['Strategy', strategy.name], ['Period', `${data.start} to ${data.end}, ${({ '1m': '1-minute', '5m': '5-minute', '15m': '15-minute', '30m': '30-minute', '1h': 'hourly', '1d': 'daily', '1wk': 'weekly', '1mo': 'monthly' } as Record<string, string>)[strategy.timeframe ?? '1d'] ?? strategy.timeframe} bars, ${data.adjusted ? 'adjusted' : 'unadjusted'}`],
+            {([['Asset', `${strategy.instrument || 'none chosen'}${strategy.benchmark ? `, benchmark ${strategy.benchmark}` : ''}`], ['Strategy', multi ? `${picked.length} strategies, each with its own default settings (asset, capital and costs below apply to all)` : strategy.name], ['Period', `${data.start} to ${data.end}, ${({ '1m': '1-minute', '5m': '5-minute', '15m': '15-minute', '30m': '30-minute', '1h': 'hourly', '1d': 'daily', '1wk': 'weekly', '1mo': 'monthly' } as Record<string, string>)[strategy.timeframe ?? '1d'] ?? strategy.timeframe} bars, ${data.adjusted ? 'adjusted' : 'unadjusted'}`],
               ['Capital', inr(strategy.initial_capital)], ['Costs per side', `commission ${(strategy.costs.commission_rate * 100).toFixed(3)}%, slippage ${(strategy.costs.slippage_rate * 100).toFixed(3)}%`],
               ['Evaluation', evaluation.mode === 'split' ? 'Train / validation / test split' : 'Single exploratory backtest'], ['Data provider', data.provider]] as [string, string][]).map(([k, v]) => (
               <tr key={k}><th scope="row" className="text-left font-normal text-muted px-3 h-8 border-b border-line w-[180px]">{k}</th><td className="px-3 border-b border-line">{v}</td></tr>))}
           </tbody></table></div>
+          {multi && <Banner kind="warn" title="Testing many strategies on the same data">The more strategies you try on the same prices, the more likely one looks good purely by luck. Do not simply pick the top result: choose 'Train / validation / test split' in the evaluation step, select on the validation window and look at the test window once.</Banner>}
           <Banner kind="info">Signals use completed bars and orders fill at the next bar's open. This is a historical simulation for research, not a forecast, and it places no real orders.</Banner>
           {synthetic && <Banner kind="warn">Synthetic data is random and for interface testing only. Results will not be saved to Saved Research.</Banner>}
           <label className="flex gap-2 items-start text-base13"><input type="checkbox" className="mt-1" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />
             I understand that these settings, including costs and the evaluation mode, define the result and that past simulated performance does not predict future results.</label>
           {runError && <Banner kind="error" title="The backtest did not finish">{runError}</Banner>}
           {job && running && <div role="status" aria-live="polite" className="grid gap-2"><ProgressBar value={job.progress} /><div className="flex items-center gap-3 text-base13 text-body"><span>{job.message}</span><span className="text-muted num">{elapsed}s</span><span className="flex-1" />
-            <Button variant="danger" onClick={() => api(`/api/backtests/${job.id}/cancel`, { method: 'POST' })}>Cancel</Button></div></div>}
-          <div><Button variant="primary" form disabled={!confirmed || running || !instrumentKnown || !validRange} why={!instrumentKnown ? 'Choose an asset first.' : !validRange ? 'Fix the dates first.' : 'Tick the confirmation to continue.'} onClick={run}>{running ? 'Running…' : 'Run backtest'}</Button></div>
+            <Button variant="danger" onClick={() => api(multi ? `/api/batches/${job.id}/cancel` : `/api/backtests/${job.id}/cancel`, { method: 'POST' })}>Cancel</Button></div></div>}
+          <div><Button variant="primary" form disabled={!confirmed || running || !instrumentKnown || !validRange || (multi && picked.length === 0)} why={!instrumentKnown ? 'Choose an asset first.' : !validRange ? 'Fix the dates first.' : 'Tick the confirmation to continue.'} onClick={run}>{running ? 'Running…' : multi ? `Run ${picked.length} backtests` : 'Run backtest'}</Button></div>
         </>}
 
         <div className="flex gap-2 pt-2 border-t border-line">

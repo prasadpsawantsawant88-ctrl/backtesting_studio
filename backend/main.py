@@ -11,7 +11,7 @@ from fastapi import Body, FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import database, export_service, job_manager, report_service
+from . import batch_report_service, database, export_service, job_manager, report_service
 from .data_provider import INTERVALS, PROVIDERS, DataError, load_history, warmup_start
 from .data_validation import data_quality_report
 from .indicators import catalog_for_api
@@ -221,6 +221,47 @@ def start_backtest(body: dict = Body(...)):
         return {"id": job_manager.submit(body)}
     except RuntimeError as exc:
         raise HTTPException(429, str(exc))
+
+
+@app.post("/api/backtests/batch")
+def start_batch(body: dict = Body(...)):
+    """Run many strategies on the same asset, period, capital and costs. Each one becomes its own saved backtest."""
+    if len(json.dumps(body)) > 2_000_000:
+        raise HTTPException(413, "Request too large.")
+    try:
+        return {"id": job_manager.submit_batch(body)}
+    except (ValueError, KeyError) as exc:
+        raise HTTPException(422, str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(429, str(exc))
+
+
+@app.get("/api/batches/{bid}")
+def batch_status(bid: str):
+    b = job_manager.batch_status(bid)
+    if not b:
+        raise HTTPException(404, "Batch not found (batches of synthetic-data runs are not kept after a restart).")
+    return b
+
+
+@app.post("/api/batches/{bid}/cancel")
+def batch_cancel(bid: str):
+    return {"cancelled": job_manager.cancel_batch(bid)}
+
+
+@app.get("/api/batches/{bid}/report")
+def batch_report(bid: str, format: str = "pdf", window: str | None = None):
+    """Multi-strategy report: overall, best, worst and every strategy in detail (pdf), or the same numbers and all trades (xlsx)."""
+    if not job_manager.batch_status(bid):
+        raise HTTPException(404, "Batch not found.")
+    try:
+        if format == "pdf":
+            return Response(batch_report_service.pdf_bytes(bid, window), media_type="application/pdf", headers=_cd(f"batch_{bid}_report.pdf"))
+        if format == "xlsx":
+            return Response(batch_report_service.xlsx_bytes(bid, window), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", headers=_cd(f"batch_{bid}.xlsx"))
+    except KeyError as exc:
+        raise HTTPException(422, str(exc.args[0]))
+    raise HTTPException(422, "format must be pdf or xlsx.")
 
 
 @app.get("/api/backtests")

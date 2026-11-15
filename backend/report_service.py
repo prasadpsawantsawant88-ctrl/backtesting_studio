@@ -19,7 +19,7 @@ def _money(x):
     return inr(x).replace("₹", "INR ")
 
 
-def _chart(run, kind):
+def _chart(run, kind, dpi=130):
     fig, ax = plt.subplots(figsize=(8, 3))
     eq = pd.DataFrame(run["equity"]); eq["date"] = pd.to_datetime(eq["date"])
     if kind == "equity":
@@ -34,7 +34,7 @@ def _chart(run, kind):
         ax.fill_between(eq["date"], eq["drawdown_pct"], 0, color="#cf222e", alpha=0.5)
         ax.set_title("Drawdown (%)", fontsize=9)
     ax.tick_params(labelsize=7); ax.grid(alpha=0.25)
-    buf = io.BytesIO(); fig.tight_layout(); fig.savefig(buf, format="png", dpi=130); plt.close(fig); buf.seek(0)
+    buf = io.BytesIO(); fig.tight_layout(); fig.savefig(buf, format="png", dpi=dpi); plt.close(fig); buf.seek(0)
     return Image(buf, width=17 * cm, height=6.4 * cm)
 
 
@@ -79,7 +79,7 @@ def _rule_lines(group, level=0):
     return lines
 
 
-def _price_chart(run, lo=0, hi=None, trades=None, title="", labels=False, width=17, height=6.2):
+def _price_chart(run, lo=0, hi=None, trades=None, title="", labels=False, width=17, height=6.2, dpi=130):
     """Candles (or a line when crowded) with indicator overlays and every buy and sell marked at its fill price."""
     P = run["price"][lo:hi]
     n = len(P)
@@ -125,7 +125,7 @@ def _price_chart(run, lo=0, hi=None, trades=None, title="", labels=False, width=
         ax.set_title(title, fontsize=8.5)
     if run.get("overlays"):
         ax.legend(fontsize=6.5, loc="upper left")
-    buf = io.BytesIO(); fig.tight_layout(); fig.savefig(buf, format="png", dpi=130); plt.close(fig); buf.seek(0)
+    buf = io.BytesIO(); fig.tight_layout(); fig.savefig(buf, format="png", dpi=dpi); plt.close(fig); buf.seek(0)
     return Image(buf, width=width * cm, height=height * cm)
 
 
@@ -169,15 +169,15 @@ def _strategy_section(result, ss, body, small):
     return E
 
 
-def _journal(result, run, ss, body, small):
+def _journal(result, run, ss, body, small, max_trades=MAX_JOURNAL, max_charts=MAX_TRADE_CHARTS):
     """Every trade written out: why it entered, why it exited, and exactly what it earned or lost."""
     ex = run.get("explain") or {}
     E, cum = [], 0.0
     cums = {}
     for t in run["trades"]:
         cum += t["NetPnL"]; cums[t["TradeNo"]] = cum
-    mini = run["trades"][:MAX_TRADE_CHARTS]
-    for t in run["trades"][:MAX_JOURNAL]:
+    mini = run["trades"][:max_charts]
+    for t in run["trades"][:max_trades]:
         e = (ex.get(str(t["TradeNo"])) or {}).get("entry") or {}
         x = (ex.get(str(t["TradeNo"])) or {}).get("exit") or {}
         long = t["Side"] == "Long"
@@ -203,10 +203,10 @@ def _journal(result, run, ss, body, small):
             block += [Spacer(1, 0.1 * cm), _price_chart(run, i0, i1, [t], labels=False, width=15, height=5.2)]
         block += [Spacer(1, 0.4 * cm)]
         E.append(KeepTogether(block))
-    if len(run["trades"]) > MAX_JOURNAL:
-        E.append(_p(f"Showing the first {MAX_JOURNAL} of {len(run['trades'])} trades in full; every trade is in the CSV/Excel export (sheet 'Trade journal').", small))
-    elif len(run["trades"]) > MAX_TRADE_CHARTS:
-        E.append(_p(f"Zoomed charts are drawn for the first {MAX_TRADE_CHARTS} trades to keep this report a manageable size; all trades appear on the full chart.", small))
+    if len(run["trades"]) > max_trades:
+        E.append(_p(f"Showing the first {max_trades} of {len(run['trades'])} trades in full; every trade is in the trade table above and in the Excel export.", small))
+    elif len(run["trades"]) > max_charts > 0:
+        E.append(_p(f"Zoomed charts are drawn for the first {max_charts} trades to keep this report a manageable size; all trades appear on the full chart.", small))
     return E
 
 
