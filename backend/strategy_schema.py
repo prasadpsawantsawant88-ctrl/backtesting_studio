@@ -18,6 +18,7 @@ ALL_OPS = set(COMPARE_OPS) | set(CROSS_OPS) | set(PCT_OPS) | set(TREND_OPS)
 
 SIZING_METHODS = {"percent_equity", "percent_cash", "fixed_units", "fixed_cash", "risk_per_trade"}
 MAX_PERIOD, MAX_DEPTH, MAX_CONDITIONS = 1000, 4, 50
+ZERO_OK_PARAMS = {"trend_bars", "trend_pct", "min_range_pct", "gap_pct"}   # 0 switches the filter off
 
 
 class Operand(BaseModel):
@@ -138,8 +139,8 @@ def _check_operand(op, where, errors, allow_value=True):
         for k, v in (op.get("params") or {}).items():
             if k not in CATALOG[name]["params"]:
                 errors.append(f"{where}: indicator '{name}' has no parameter '{k}'.")
-            elif not isinstance(v, (int, float)) or v <= 0 or v > MAX_PERIOD:
-                errors.append(f"{where}: parameter '{k}' must be a positive number up to {MAX_PERIOD}.")
+            elif not isinstance(v, (int, float)) or v < 0 or (v == 0 and k not in ZERO_OK_PARAMS) or v > MAX_PERIOD:
+                errors.append(f"{where}: parameter '{k}' must be a positive number up to {MAX_PERIOD}" + (" (0 is allowed to switch it off)." if k in ZERO_OK_PARAMS else "."))
 
 
 def _check_condition(c, label, is_entry, errors):
@@ -307,6 +308,10 @@ def _operand_text(o):
     merged = {**spec["params"], **params}
     if name in ("close", "open", "high", "low"):
         return f"the {name}"
+    if name.startswith("cdl_") and spec.get("pattern"):
+        pretty = name[4:].replace("_", " ")
+        changed = ", ".join(f"{k}={v:g}" for k, v in merged.items() if params.get(k) is not None and params[k] != spec["params"][k])
+        return f"the {pretty} pattern" + (f" ({changed})" if changed else "")
     if "period" in merged and len(merged) == 1:
         return f"the {int(merged['period'])}-bar {name.upper()}"
     inner = ", ".join(f"{k}={v:g}" for k, v in merged.items())
@@ -316,6 +321,11 @@ def _operand_text(o):
 def _condition_text(c):
     op = c["operator"]
     left = _operand_text(c["left"])
+    lname = (c["left"] or {}).get("ind") or ""
+    if lname.startswith("cdl_") and CATALOG.get(lname, {}).get("pattern") and op in ("eq", "ge", "gt") and (c["right"] or {}).get("value") in (1, 1.0, 0, 0.0):
+        if op == "eq" and c["right"]["value"] == 0:
+            return f"{left} has not just completed"
+        return f"{left} has just completed (on this bar's close)"
     if op in COMPARE_OPS:
         words = {"gt": "is above", "ge": "is at or above", "lt": "is below", "le": "is at or below", "eq": "equals"}[op]
         return f"{left} {words} {_operand_text(c['right'])}"

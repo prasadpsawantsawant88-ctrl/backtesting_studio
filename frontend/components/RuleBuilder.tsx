@@ -65,6 +65,7 @@ export function RuleBuilder({ group, onChange, errors = {}, isEntry }: { group: 
 }
 
 function GroupView({ root, path, group, onChange, nums, errors, isEntry }: any) {
+  const { catalog, catalogMap } = useApp();
   const depth = path.length + 1;
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const set = (p: Path, fn: (parent: any, idx: number) => void) => onChange(edit(root, p, fn));
@@ -81,6 +82,11 @@ function GroupView({ root, path, group, onChange, nums, errors, isEntry }: any) 
         <span className="flex-1" />
         <Select aria-label="Add from a template" className="!w-[190px]" value="" onChange={e => { const tpl = TEMPLATES[+e.target.value]; if (tpl) mutateSelf(g => g.conditions.push(structuredClone(tpl.cond))); }}>
           <option value="">Add from template…</option>{TEMPLATES.map((tp, i) => <option key={tp.label} value={i}>{tp.label}</option>)}
+        </Select>
+        <Select aria-label="Add a candlestick pattern" className="!w-[200px]" value="" onChange={e => { const n = e.target.value; if (n) mutateSelf(g => g.conditions.push({ left: { ind: n, params: { ...(catalogMap[n]?.params ?? {}) } }, operator: 'eq', right: { value: 1 } })); }}>
+          <option value="">Add candlestick pattern…</option>
+          {(['bullish', 'bearish', 'neutral'] as const).map(b => <optgroup key={b} label={b === 'bullish' ? 'Bullish patterns' : b === 'bearish' ? 'Bearish patterns' : 'Neutral / indecision'}>
+            {catalog.filter(c => c.group === 'Candlestick patterns' && c.pattern === b && !c.name.endsWith('_count')).map(c => <option key={c.name} value={c.name} title={c.desc}>{c.name.slice(4).replace(/_/g, ' ')}</option>)}</optgroup>)}
         </Select>
         <Button variant="ghost" className="whitespace-nowrap" onClick={() => mutateSelf(g => g.conditions.push(newCondition()))}>Add condition</Button>
         <Button variant="ghost" className="whitespace-nowrap" disabled={depth >= MAX_DEPTH} why={`Groups can be nested at most ${MAX_DEPTH} levels deep.`} onClick={() => mutateSelf(g => g.conditions.push(newGroup()))}>Add group</Button>

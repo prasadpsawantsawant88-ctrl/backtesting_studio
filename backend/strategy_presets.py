@@ -148,6 +148,28 @@ def _multi(p):
             "exit_rules": grp("OR", cond(PRICE, "lt", ind("sma", period=p["trend_period"])), cond(ind("rsi", period=14), "gt", val(80)))}
 
 
+def _pat(name, **kw):
+    return cond(ind("cdl_" + name, **kw), "eq", val(1))
+
+
+def _candle_reversal(p):
+    ctx = dict(trend_bars=p["trend_bars"], trend_pct=p["trend_pct"])
+    return {"entry_rules": grp("OR", _pat("bullish_engulfing", **ctx), _pat("hammer", **ctx), _pat("morning_star", **ctx), _pat("piercing_line", **ctx)),
+            "exit_rules": grp("OR", _pat("bearish_engulfing", **ctx), _pat("shooting_star", **ctx), _pat("evening_star", **ctx), _pat("dark_cloud_cover", **ctx)),
+            "risk": {"stop_loss_pct": p["stop_pct"], "max_holding_bars": p["hold_bars"]}}
+
+
+def _candle_engulfing_ls(p):
+    ctx = dict(trend_bars=p["trend_bars"], trend_pct=p["trend_pct"])
+    return {"entry_rules": grp("AND", _pat("bullish_engulfing", **ctx)), "exit_rules": grp("OR", _pat("bearish_engulfing", **ctx)),
+            "short_entry_rules": grp("AND", _pat("bearish_engulfing", **ctx)), "short_exit_rules": grp("OR", _pat("bullish_engulfing", **ctx))}
+
+
+def _candle_strong_bar(p):
+    return {"entry_rules": grp("AND", cond(ind("cdl_bullish_candle_pct", min_pct=p["min_body_pct"]), "eq", val(1))),
+            "exit_rules": grp("OR"), "risk": {"max_holding_bars": p["hold_bars"], "stop_loss_pct": p["stop_pct"]}}
+
+
 def P(name, default, lo, hi, step=1, desc=""):
     return {"name": name, "default": default, "min": lo, "max": hi, "step": step, "desc": desc}
 
@@ -231,6 +253,19 @@ PRESETS = [
     {"id": "gap_up", "family": "User-defined", "name": "Gap-up with timed exit", "build": _gap, "mode": "long_only",
      "desc": "Long after an open at least X% above the previous close; exit after N bars.",
      "params": [P("gap_pct", 2, 0.1, 20, 0.1), P("hold_bars", 5, 1, 60)], "frequency": "daily", "indicators": ["gap_pct"], "limits": "Entry is the next open, after the gap has already happened."},
+    {"id": "candle_reversal", "family": "Candlestick patterns", "name": "Bullish candlestick reversal", "build": _candle_reversal, "mode": "long_only",
+     "desc": "Long after a bullish reversal pattern (engulfing, hammer, morning star or piercing line) that follows a fall; exit on a bearish reversal pattern, the stop or a maximum holding time.",
+     "params": [P("trend_bars", 3, 0, 20, 1, "Prior bars that must have moved against the pattern (0 = ignore)"), P("trend_pct", 2, 0, 30, 0.5, "Minimum prior move in %"), P("stop_pct", 3, 0.5, 20, 0.5), P("hold_bars", 10, 1, 100)],
+     "frequency": "any bar size", "indicators": ["cdl_bullish_engulfing", "cdl_hammer", "cdl_morning_star", "cdl_piercing_line"],
+     "limits": "Pattern signals are noisy and often fire in clusters; test across many instruments and bar sizes before trusting them."},
+    {"id": "candle_engulfing_ls", "family": "Candlestick patterns", "name": "Engulfing pattern long/short", "build": _candle_engulfing_ls, "mode": "long_short",
+     "desc": "Long on a bullish engulfing after a fall, short on a bearish engulfing after a rise; each closes on the opposite pattern.",
+     "params": [P("trend_bars", 3, 0, 20), P("trend_pct", 2, 0, 30, 0.5)], "frequency": "any bar size", "indicators": ["cdl_bullish_engulfing", "cdl_bearish_engulfing"],
+     "limits": "Shorting needs a borrow/futures route in real markets; costs here are only what you set."},
+    {"id": "candle_strong_bar", "family": "Candlestick patterns", "name": "Strong bullish candle momentum", "build": _candle_strong_bar, "mode": "long_only",
+     "desc": "Long after a candle whose close is at least X% above its open; exit after N bars or at the stop.",
+     "params": [P("min_body_pct", 2, 0.2, 20, 0.1), P("hold_bars", 5, 1, 60), P("stop_pct", 3, 0.5, 20, 0.5)], "frequency": "any bar size", "indicators": ["cdl_bullish_candle_pct"],
+     "limits": "Entry is the next open, after the strong candle has already happened."},
     {"id": "multi_condition", "family": "User-defined", "name": "Multi-condition trend + RSI + volume", "build": _multi, "mode": "long_only",
      "desc": "Long when price is above its SMA, RSI is between 50 and a cap, and volume exceeds average; nested groups demonstrate AND logic.",
      "params": [P("trend_period", 50, 10, 250), P("max_rsi", 70, 55, 90)], "frequency": "daily", "indicators": ["sma", "rsi", "relative_volume"], "limits": "Many conditions mean few trades."},

@@ -121,17 +121,23 @@ def trade_analysis(trades):
     }
 
 
-def risk_analysis(equity, trades, stats, initial_capital):
-    r = equity["Equity"].pct_change().dropna()
-    out = {"observations": int(len(r)),
-           "note": "Historical measures from this simulation only; they are not forecasts of future risk."}
+def risk_analysis(equity, trades, stats, initial_capital, interval="1d"):
+    e = equity["Equity"]
+    if interval in ("1h", "30m", "15m", "5m", "1m"):
+        e = e.resample("D").last().dropna()          # intraday: measure risk on end-of-day equity, annualised with 252 days
+    per_year = {"1wk": 52, "1mo": 12}.get(interval, TRADING_DAYS)
+    unit = {"1wk": "week", "1mo": "month"}.get(interval, "day")
+    r = e.pct_change().dropna()
+    out = {"observations": int(len(r)), "return_period": unit,
+           "note": "Historical measures from this simulation only; they are not forecasts of future risk."
+                   + (f" With {unit}ly bars, 'day' labels mean one {unit}." if unit != "day" else "")}
     if len(r) < 2:
         return {**out, "available": False}
     neg = r.clip(upper=0)
     out.update({
         "available": True,
-        "annualized_volatility_pct": float(r.std() * math.sqrt(TRADING_DAYS) * 100),
-        "downside_deviation_pct": float(math.sqrt((neg ** 2).mean()) * math.sqrt(TRADING_DAYS) * 100),
+        "annualized_volatility_pct": float(r.std() * math.sqrt(per_year) * 100),
+        "downside_deviation_pct": float(math.sqrt((neg ** 2).mean()) * math.sqrt(per_year) * 100),
         "worst_day_pct": float(r.min() * 100), "best_day_pct": float(r.max() * 100),
     })
     if len(r) >= 250:

@@ -81,7 +81,7 @@ export default function Wizard() {
             <Field label="Benchmark (optional)" helper="Used for comparison and for beta, alpha and relative strength."><Input value={strategy.benchmark ?? ''} placeholder="^NSEI" onChange={e => setStrategy(s => ({ ...s, benchmark: e.target.value.trim() || null }))} /></Field>
             <Field label="Data provider"><Select value={data.provider} onChange={e => { setData({ provider: e.target.value }); setQuality(null); }}>
               <option value="yfinance">Yahoo Finance (yfinance)</option><option value="csv">Manual CSV (data/manual_csv)</option><option value="synthetic_demo">Synthetic demo data (interface testing only)</option></Select></Field>
-            <Field label="Bar size"><Select value={strategy.timeframe ?? '1d'} onChange={e => setStrategy(s => ({ ...s, timeframe: e.target.value }))}><option value="1d">Daily</option><option value="1wk">Weekly</option></Select></Field>
+            <Field label="Bar size"><Select value={strategy.timeframe ?? '1d'} onChange={e => setStrategy(s => ({ ...s, timeframe: e.target.value }))}><option value="1m">1 minute</option><option value="5m">5 minutes</option><option value="15m">15 minutes</option><option value="30m">30 minutes</option><option value="1h">Hourly</option><option value="1d">Daily</option><option value="1wk">Weekly</option><option value="1mo">Monthly</option></Select></Field>
           </div>
           {asset?.note && <Banner kind="info">{asset.note}</Banner>}
           {asset?.tradable === false && <Banner kind="warn">This is an index. It can be backtested as a price series, but you cannot buy it directly; real trading would need an ETF or futures with their own costs.</Banner>}
@@ -136,7 +136,7 @@ export default function Wizard() {
         {cur === 'review' && <>
           <Section title="Review and run" />
           <div className="border border-line text-[13px]"><table className="w-full"><tbody>
-            {([['Asset', `${strategy.instrument || 'none chosen'}${strategy.benchmark ? `, benchmark ${strategy.benchmark}` : ''}`], ['Strategy', strategy.name], ['Period', `${data.start} to ${data.end}, ${strategy.timeframe === '1wk' ? 'weekly' : 'daily'} bars, ${data.adjusted ? 'adjusted' : 'unadjusted'}`],
+            {([['Asset', `${strategy.instrument || 'none chosen'}${strategy.benchmark ? `, benchmark ${strategy.benchmark}` : ''}`], ['Strategy', strategy.name], ['Period', `${data.start} to ${data.end}, ${({ '1m': '1-minute', '5m': '5-minute', '15m': '15-minute', '30m': '30-minute', '1h': 'hourly', '1d': 'daily', '1wk': 'weekly', '1mo': 'monthly' } as Record<string, string>)[strategy.timeframe ?? '1d'] ?? strategy.timeframe} bars, ${data.adjusted ? 'adjusted' : 'unadjusted'}`],
               ['Capital', inr(strategy.initial_capital)], ['Costs per side', `commission ${(strategy.costs.commission_rate * 100).toFixed(3)}%, slippage ${(strategy.costs.slippage_rate * 100).toFixed(3)}%`],
               ['Evaluation', evaluation.mode === 'split' ? 'Train / validation / test split' : 'Single exploratory backtest'], ['Data provider', data.provider]] as [string, string][]).map(([k, v]) => (
               <tr key={k}><th scope="row" className="text-left font-normal text-muted px-3 h-8 border-b border-line w-[180px]">{k}</th><td className="px-3 border-b border-line">{v}</td></tr>))}

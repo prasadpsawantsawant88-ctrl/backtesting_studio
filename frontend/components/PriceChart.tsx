@@ -15,7 +15,7 @@ export interface PriceRun {
   price: { date: string; open: number; high: number; low: number; close: number; volume: number }[];
   trades: Trade[];
   explain?: Record<string, { entry: Reason; exit: Reason }>;
-  overlays?: { name: string; label: string; y: (number | null)[] }[];
+  overlays?: { name: string; label: string; y: (number | null)[]; marker?: string }[];
   panels?: { title: string; levels: number[]; series: { name: string; label: string; y: (number | null)[] }[] }[];
 }
 export interface Reason { summary: string; signal_date: string | null; fill_date: string; fill_price: number; logic: string | null; kind?: string; items: { text: string; values: string; met: boolean }[] }
@@ -24,7 +24,7 @@ const key = (s: string) => (s.endsWith(' 00:00:00') ? s.slice(0, 10) : s);
 type Kind = 'candles' | 'ohlc' | 'line';
 
 export interface IndicatorSource { instrument: string; benchmark?: string | null; timeframe: string; data: Record<string, any>; start: string; end: string }
-type Extra = { label: string; name: string; overlay: boolean; y: (number | null)[] };
+type Extra = { label: string; name: string; overlay: boolean; marker?: string | null; y: (number | null)[] };
 
 export function PriceChart({ run, height = 420, source }: { run: PriceRun; height?: number; source?: IndicatorSource }) {
   const t = useTokens();
@@ -54,7 +54,7 @@ export function PriceChart({ run, height = 420, source }: { run: PriceRun; heigh
       const r = await api('/api/indicators/series', { method: 'POST', body: { ...source, indicator: { name: pick, params: { ...(spec?.params ?? {}), ...pickParams } } } });
       const byDate = new Map<string, number | null>(r.x.map((d: string, i: number) => [key(d), r.y[i]]));
       if (extras.some(e => e.label === r.label)) { setAddError(`${r.label} is already on the chart.`); return; }
-      setExtras(e => [...e, { label: r.label, name: r.name, overlay: r.overlay, y: x.map(k => byDate.get(k) ?? null) }]);
+      setExtras(e => [...e, { label: r.label, name: r.name, overlay: r.overlay, marker: r.marker, y: x.map(k => byDate.get(k) ?? null) }]);
     } catch (e: any) { setAddError(e.message); } finally { setAdding(false); }
   };
 
@@ -65,7 +65,18 @@ export function PriceChart({ run, height = 420, source }: { run: PriceRun; heigh
     if (kind === 'line') traces.push({ ...lineTrace(x, p.map(r => r.close), t['teal-line'], { name: 'Close', hover: '%{y:,.2f}' }), xaxis: 'x', yaxis: 'y' });
     else traces.push({ type: kind === 'candles' ? 'candlestick' : 'ohlc', x, open: p.map(r => r.open), high: p.map(r => r.high), low: p.map(r => r.low), close: p.map(r => r.close),
       increasing: { line: { color: t.gain, width: 1 }, fillcolor: t.gain }, decreasing: { line: { color: t.loss, width: 1 }, fillcolor: t.loss }, name: 'Price', whiskerwidth: 0.4 });
-    overlays.forEach((o, i) => traces.push({ ...lineTrace(x, o.y, palette[i % palette.length], { width: 1.4, name: o.label, hover: `${o.label} %{y:,.2f}`, dash: o.name === 'supertrend' ? 'dot' : undefined, hidden: off['o' + i] }) }));
+    overlays.forEach((o, i) => {
+      if (o.marker) {   // candlestick pattern: a marker beside every candle where the pattern completed
+        const bull = o.marker === 'bullish', bear = o.marker === 'bearish';
+        const idx = o.y.map((v, j) => (v != null && v > 0 ? j : -1)).filter(j => j >= 0);
+        const pad = (j: number) => (p[j].high - p[j].low || p[j].close * 0.01) * 0.35;
+        traces.push({ type: 'scatter', mode: 'markers', x: idx.map(j => x[j]), y: idx.map(j => (bear ? p[j].high + pad(j) : p[j].low - pad(j))), name: o.label, xaxis: 'x', yaxis: 'y',
+          marker: { symbol: bull ? 'triangle-up' : bear ? 'triangle-down' : 'diamond', size: 7, color: bull ? t.gain : bear ? t.loss : palette[i % palette.length], line: { color: '#fff', width: 0.6 } },
+          text: idx.map(j => `${o.label}<br>${x[j]}`), hovertemplate: '%{text}<extra></extra>', visible: off['o' + i] ? 'legendonly' : true });
+        return;
+      }
+      traces.push({ ...lineTrace(x, o.y, palette[i % palette.length], { width: 1.4, name: o.label, hover: `${o.label} %{y:,.2f}`, dash: o.name === 'supertrend' ? 'dot' : undefined, hidden: off['o' + i] }) });
+    });
 
     if (links) {
       for (const [win, color] of [[true, t.gain], [false, t.loss]] as [boolean, string][]) {
@@ -185,14 +196,14 @@ export function PriceChart({ run, height = 420, source }: { run: PriceRun; heigh
             {Array.from(new Set(catalog.filter(c => c.name !== 'volume' && !['close', 'open', 'high', 'low'].includes(c.name)).map(c => c.group))).map(g =>
               <optgroup key={g} label={g}>{catalog.filter(c => c.group === g && c.name !== 'volume' && !['close', 'open', 'high', 'low'].includes(c.name)).map(c => <option key={c.name} value={c.name}>{c.name}</option>)}</optgroup>)}
           </Select></label>
-        {spec && Object.entries(spec.params).map(([k, d]) => <label key={k} className="text-chip text-muted">{k}<Input type="number" min={1} step="any" className="!w-[74px]" value={pickParams[k] ?? (d as number)} onChange={e => setPickParams(v => ({ ...v, [k]: +e.target.value }))} /></label>)}
+        {spec && Object.entries(spec.params).map(([k, d]) => <label key={k} className="text-chip text-muted">{k}<Input type="number" min={0} step="any" className="!w-[74px]" value={pickParams[k] ?? (d as number)} onChange={e => setPickParams(v => ({ ...v, [k]: +e.target.value }))} /></label>)}
         <Button disabled={adding} onClick={addIndicator}>{adding ? 'Adding…' : 'Add to chart'}</Button>
         {extras.map((e, i) => <Chip key={e.label} active onClick={() => setExtras(x2 => x2.filter((_, j) => j !== i))}>{e.label} ×</Chip>)}
         {spec && <span className="basis-full text-chip text-muted">{spec.desc}. {spec.overlay ? 'Drawn on the price chart.' : 'Drawn in its own panel below.'}</span>}
       </div>}
       {addError && <div className="mb-2"><Banner kind="warn" onClose={() => setAddError(null)}>{addError}</Banner></div>}
       {overlays.length > 0 && <div className="flex flex-wrap gap-[7px] mb-2" aria-label="Indicator overlays">
-        {overlays.map((o, i) => <LegendChip key={o.label} color={palette[i % palette.length]} label={o.label} off={off['o' + i]} onClick={() => setOff(s => ({ ...s, ['o' + i]: !s['o' + i] }))} />)}</div>}
+        {overlays.map((o, i) => <LegendChip key={o.label} color={o.marker === 'bullish' ? t.gain : o.marker === 'bearish' ? t.loss : palette[i % palette.length]} label={o.label} off={off['o' + i]} onClick={() => setOff(s => ({ ...s, ['o' + i]: !s['o' + i] }))} />)}</div>}
       <ChartFrame columns={['Date', 'Action', 'Fill price', 'Shares', 'Trade']} rows={rows} caption="Buy and sell points">
         <Plot data={data} layout={layout} height={totalHeight} />
       </ChartFrame>

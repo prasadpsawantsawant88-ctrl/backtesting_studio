@@ -182,6 +182,10 @@ CATALOG.update({
     "spread_to_benchmark": _e("Risk / market", "Close minus the benchmark close", {}, "price", needs_benchmark=True),
 })
 
+from .candlestick_patterns import catalog_entries as _cdl_catalog, compute_candle as _compute_candle
+
+CATALOG.update(_cdl_catalog())
+
 PRICE_FIELDS = {"close", "open", "high", "low"}
 
 
@@ -403,6 +407,9 @@ def compute_indicator(df, name, params, benchmark=None):
             beta = ra.rolling(n).cov(rb) / rb.rolling(n).var()
             return (ra.rolling(n).mean() - beta * rb.rolling(n).mean()) * TRADING_DAYS * 100
         return ((c / c.shift(n) - 1) - (b / b.shift(n) - 1)) * 100
+    cdl = _compute_candle(df, name, params)
+    if cdl is not None:
+        return cdl
     return _more(df, name, params, benchmark)
 
 

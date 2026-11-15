@@ -11,7 +11,7 @@ import pandas as pd
 
 from .backtest_engine import BacktestError, clean_bt_ohlc, run_buy_hold, run_window
 from .chart_service import indicator_layers, monthly_heatmap, price_series, save_native_plot
-from .data_provider import DataError, load_history
+from .data_provider import DataError, load_history, warmup_start
 from .data_validation import data_quality_report
 from .metrics_service import (benchmark_compare, drawdown_episodes, equity_frame, jsonable,
                               native_stats_dict, periodic_returns, risk_analysis, trade_analysis)
@@ -81,6 +81,11 @@ def _build_run(run, strat, history, benchmark, s_idx, e_idx, out_dir, eval_mode,
     per = periodic_returns(eq, strat["initial_capital"])
     html_path, html_note = save_native_plot(run["bt"], Path(out_dir) / f"native_{run['label']}.html")
     notes = list(run["notes"]) + ([html_note] if html_note else [])
+    tf = strat["timeframe"]
+    if tf in ("1wk", "1mo"):
+        notes.append("Weekly/monthly bars: Sharpe, Sortino and other annualised figures from the native engine assume daily bars (252 per year), so treat them as approximate. The risk section here uses 52 / 12 periods per year.")
+    if tf in ("1h", "30m", "15m", "5m", "1m"):
+        notes.append("Intraday bars: positions are NOT closed automatically at the end of the session and can be held overnight (with the opening gap). Add an exit rule or a maximum holding period if you want day-trade behaviour.")
     n_trades = int(native.get("# Trades") or 0)
     layers = indicator_layers(strat, history, benchmark, s_idx, e_idx)
     return {
@@ -94,7 +99,7 @@ def _build_run(run, strat, history, benchmark, s_idx, e_idx, out_dir, eval_mode,
         "periodic_returns": per, "monthly_heatmap": monthly_heatmap(per["monthly"]),
         "drawdown_episodes": drawdown_episodes(eq),
         "trade_analysis": jsonable(trade_analysis(trades)),
-        "risk": jsonable(risk_analysis(eq, trades, stats, strat["initial_capital"])),
+        "risk": jsonable(risk_analysis(eq, trades, stats, strat["initial_capital"], strat["timeframe"])),
         "cost_sensitivity": _cost_sensitivity(strat, history, benchmark, s_idx, e_idx, cancelled),
         "price": price_series(window),
         "overlays": layers[0], "panels": layers[1], "explain": explain,
@@ -124,7 +129,7 @@ def _prepare(req, progress, force_single=False):
 
     progress(5, "Loading price history")
     # Extra history before `start` is used only to warm up indicators; it is never part of the reported results.
-    fetch_start = (pd.Timestamp(start) - timedelta(days=730)).date().isoformat() if start and interval in ("1d", "1wk") else start
+    fetch_start = warmup_start(start, interval)
     fetch_end = (pd.Timestamp(end) + timedelta(days=1)).date().isoformat() if end else None
     try:
         raw, meta = load_history(strat["instrument"], fetch_start, fetch_end, interval, provider,

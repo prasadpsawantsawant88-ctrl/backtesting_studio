@@ -20,7 +20,17 @@ CACHE_DIR.mkdir(exist_ok=True)
 MANUAL_DIR.mkdir(parents=True, exist_ok=True)
 
 COLS = ["Open", "High", "Low", "Close", "Volume"]
-INTERVALS = {"1d", "1wk", "1h", "15m", "5m", "1m"}
+INTERVALS = {"1mo", "1wk", "1d", "1h", "30m", "15m", "5m", "1m"}
+INTRADAY = {"1h", "30m", "15m", "5m", "1m"}
+MINUTES = {"1m": 1, "5m": 5, "15m": 15, "30m": 30, "1h": 60}
+YAHOO_LOOKBACK_DAYS = {"1m": 7, "5m": 60, "15m": 60, "30m": 60, "1h": 730}      # how far back Yahoo serves each bar size
+WARMUP_DAYS = {"1d": 730, "1wk": 730, "1mo": 3650}                               # extra history fetched only to warm indicators up
+
+
+def warmup_start(start, interval):
+    """Date to fetch from so indicators are warm when the reported window starts (intraday: none, Yahoo limits history)."""
+    days = WARMUP_DAYS.get(interval)
+    return (pd.Timestamp(start) - pd.Timedelta(days=days)).date().isoformat() if start and days else start
 PROVIDERS = {"yfinance", "csv", "synthetic_demo"}
 
 
@@ -61,11 +71,18 @@ def normalize_ohlcv(frame):
 
 
 def _synthetic(symbol, start, end, interval):
-    if interval not in ("1d", "1wk"):
-        raise DataError("synthetic_demo supports daily/weekly data only.")
-    idx = pd.bdate_range(start or "2015-01-01", end or datetime.now().date().isoformat(), freq="B" if interval == "1d" else "W-FRI")
+    if interval in INTRADAY:       # NSE-style session: 09:15 to 15:30, weekdays
+        days = pd.bdate_range(start or "2015-01-01", end or datetime.now().date().isoformat())
+        step = MINUTES[interval]
+        offsets = pd.timedelta_range("9h15min", "15h29min", freq=f"{step}min")
+        if len(days) * len(offsets) > 400_000:
+            raise DataError("synthetic_demo intraday would be too large; choose a shorter date range or a larger bar size.")
+        idx = pd.DatetimeIndex([d + o for d in days for o in offsets])
+    else:
+        idx = pd.bdate_range(start or "2015-01-01", end or datetime.now().date().isoformat(), freq={"1d": "B", "1wk": "W-FRI", "1mo": "BME"}[interval])
     rng = np.random.default_rng(sum(map(ord, symbol)))
-    ret = rng.normal(0.0003, 0.015, len(idx))
+    scale = {"1m": 0.0008, "5m": 0.0018, "15m": 0.003, "30m": 0.004, "1h": 0.0055, "1d": 0.015, "1wk": 0.033, "1mo": 0.07}[interval]
+    ret = rng.normal(0.0003 * scale / 0.015, scale, len(idx))
     close = 1000 * np.exp(np.cumsum(ret))
     open_ = np.r_[close[0], close[:-1]] * (1 + rng.normal(0, 0.003, len(idx)))
     high = np.maximum(open_, close) * (1 + np.abs(rng.normal(0, 0.004, len(idx))))
@@ -79,6 +96,10 @@ def _yfinance(symbol, start, end, interval, adjusted):
         import yfinance as yf
     except ImportError as exc:
         raise DataError("yfinance is not installed: pip install yfinance") from exc
+    limit = YAHOO_LOOKBACK_DAYS.get(interval)
+    if limit and start and (pd.Timestamp.now().normalize() - pd.Timestamp(start)).days > limit:
+        raise DataError(f"Yahoo Finance only provides {interval} bars for the last {limit} days, so a start date of {start} is too early. "
+                        f"Pick a start date after {(pd.Timestamp.now().normalize() - pd.Timedelta(days=limit - 1)).date()}, use a larger bar size, or load your own CSV.")
     last_err = None
     for _ in range(2):
         try:

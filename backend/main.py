@@ -12,11 +12,11 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from . import database, export_service, job_manager, report_service
-from .data_provider import INTERVALS, PROVIDERS, DataError, load_history
+from .data_provider import INTERVALS, PROVIDERS, DataError, load_history, warmup_start
 from .data_validation import data_quality_report
 from .indicators import catalog_for_api
 from .strategy_presets import build_preset, presets_for_api
-from .strategy_schema import SCHEMA_VERSION, validate_strategy
+from .strategy_schema import SCHEMA_VERSION, ZERO_OK_PARAMS, validate_strategy
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = json.loads((ROOT / "data" / "assets_seed.json").read_text())
@@ -167,7 +167,7 @@ def indicator_series(body: dict = Body(...)):
     spec = CATALOG[name]
     params = {**spec["params"], **(ind.get("params") or {})}
     for k, v in params.items():
-        if k not in spec["params"] or not isinstance(v, (int, float)) or not (0 < v <= 1000):
+        if k not in spec["params"] or not isinstance(v, (int, float)) or not ((0 < v <= 1000) or (v == 0 and k in ZERO_OK_PARAMS)):
             raise HTTPException(422, f"Parameter '{k}' must be a positive number up to 1000.")
     data, interval = body.get("data") or {}, body.get("timeframe", "1d")
     symbol, start, end = body.get("instrument"), body.get("start"), body.get("end")
@@ -175,7 +175,7 @@ def indicator_series(body: dict = Body(...)):
         raise HTTPException(422, "instrument, start and end are required.")
     # Fetch exactly the range the original run fetched (data.start/end), so values match the prices on screen.
     f_start, f_end = data.get("start") or start, data.get("end") or end
-    fetch_start = (pd.Timestamp(f_start) - timedelta(days=730)).date().isoformat() if interval in ("1d", "1wk") else f_start
+    fetch_start = warmup_start(f_start, interval)
     fetch_end = (pd.Timestamp(f_end) + timedelta(days=1)).date().isoformat()
     try:
         raw, _ = load_history(symbol, fetch_start, fetch_end, interval,
@@ -198,7 +198,7 @@ def indicator_series(body: dict = Body(...)):
         raise HTTPException(422, str(exc))
     y = y.loc[(y.index >= pd.Timestamp(start)) & (y.index <= pd.Timestamp(end) + timedelta(hours=23, minutes=59))]
     vals = ",".join(f"{v:g}" for v in params.values())
-    return {"name": name, "label": f"{name}({vals})" if vals else name, "overlay": bool(spec.get("overlay")),
+    return {"name": name, "label": f"{name}({vals})" if vals else name, "overlay": bool(spec.get("overlay") or spec.get("pattern")), "marker": spec.get("pattern"),
             "x": [str(d) for d in y.index], "y": [None if pd.isna(v) else float(v) for v in y.to_numpy()]}
 
 

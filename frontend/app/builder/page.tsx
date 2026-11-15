@@ -107,6 +107,7 @@ export default function Builder() {
           <Field label="Symbol"><Input value={strategy.instrument ?? ''} placeholder="e.g. RELIANCE.NS" onChange={e => set({ instrument: e.target.value.trim() })} /></Field>
           <Field label="From"><Input type="date" value={data.start} onChange={e => setData({ start: e.target.value })} /></Field>
           <Field label="To"><Input type="date" value={data.end} onChange={e => setData({ end: e.target.value })} /></Field>
+          <Field label="Bar size"><Select value={strategy.timeframe ?? '1d'} onChange={e => setStrategy(s => ({ ...s, timeframe: e.target.value }))}><option value="1m">1 minute</option><option value="5m">5 minutes</option><option value="15m">15 minutes</option><option value="30m">30 minutes</option><option value="1h">Hourly</option><option value="1d">Daily</option><option value="1wk">Weekly</option><option value="1mo">Monthly</option></Select></Field>
           <Field label="Data"><Select value={data.provider} onChange={e => setData({ provider: e.target.value })}><option value="yfinance">Yahoo Finance</option><option value="csv">Manual CSV</option><option value="synthetic_demo">Synthetic demo</option></Select></Field>
           <Button variant="primary" form disabled={!check?.valid || !strategy.instrument || pvLoading} why={!strategy.instrument ? 'Enter a symbol.' : 'Fix the problems listed above first.'} onClick={runPreview}>{pvLoading ? 'Running…' : 'Preview'}</Button>
         </div>

@@ -69,7 +69,11 @@ def indicator_layers(strat, history, benchmark, s_idx, e_idx, max_overlays=8, ma
                 except Exception:      # a chart layer must never break a finished run
                     continue
                 series = {"name": name, "label": _label(name, params), "y": [None if np.isnan(v) else float(v) for v in y.to_numpy()]}
-                if CATALOG[name].get("overlay"):
+                if CATALOG[name].get("pattern"):          # candlestick patterns are drawn as markers on the candles
+                    series["marker"] = CATALOG[name]["pattern"]
+                    if len(overlays) < max_overlays:
+                        overlays.append(series)
+                elif CATALOG[name].get("overlay"):
                     if len(overlays) < max_overlays:
                         overlays.append(series)
                 else:

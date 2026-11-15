@@ -32,6 +32,15 @@ def _at(a, i):
 def _values(comp, c, g, state):
     """The numbers behind one condition on bar g, as one readable string."""
     op, L, ln = c["operator"], comp.series(c["left"]), _short(c["left"])
+    name = (c["left"] or {}).get("ind") or ""
+    if name.startswith("cdl_") and op in ("eq", "ge", "gt"):
+        df, shown = comp.df, []
+        for back in range(2, -1, -1):          # the last three candles, oldest first, so the pattern can be checked by eye
+            j = g - back
+            if j >= 0:
+                r = df.iloc[j]
+                shown.append(f"{_d(df.index[j])[:10]} O {_num(r['Open'])} H {_num(r['High'])} L {_num(r['Low'])} C {_num(r['Close'])}")
+        return ("pattern present" if L[g] >= 1 else "pattern not present") + "; candles: " + " | ".join(shown)
     if op in COMPARE_OPS:
         R = comp.series(c["right"])
         return f"{ln} {_num(L[g])}, {_short(c['right'])} {_num(R[g])}"

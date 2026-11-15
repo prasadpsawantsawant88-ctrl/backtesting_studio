@@ -61,3 +61,12 @@ Honest limitations:
 - The live Yahoo Finance path could not be exercised in the sandbox this was built in (no outbound access). Try it locally and check the data-quality panel.
 - Intraday bars are accepted, but annualised ratios assume 252 trading days and are not reliable for intraday data.
 - Tick-level execution, partial fills, liquidity, taxes, margin interest and margin calls are not modelled.
+
+
+## Candlestick patterns and bar sizes
+
+- **54 candlestick patterns** (single, two, three and five-candle: doji family, hammer, hanging man, shooting star, marubozu, engulfing, harami, piercing line, dark cloud, tweezers, kickers, morning/evening stars, abandoned baby, three white soldiers / black crows, three inside/outside, rising/falling three methods, inside/outside bar, NR7 and more). In the rule builder use **Add candlestick pattern...** or pick any `cdl_*` indicator and test it equals 1.
+- Every threshold is a percentage you can change per rule (`doji_pct`, `small_pct`, `long_pct`, `shadow_pct`, `tiny_pct`, `tol_pct`, `gap_pct`, `min_range_pct`) plus a trend filter (`trend_bars`, `trend_pct`; 0 switches it off) so a hammer only counts after, say, a 2% fall over 3 bars.
+- A pattern is flagged on the bar that *completes* it; the order fills at the next open. Candle measures (`candle_body_pct`, shadows, close location, up/down streaks) let you write your own percentage-based patterns.
+- Patterns are drawn as triangles on the chart candles. Presets: Bullish candlestick reversal, Engulfing long/short, Strong bullish candle momentum.
+- Bar sizes: 1m, 5m, 15m, 30m, 1h, daily, weekly, monthly. Yahoo only serves 1m for 7 days, 5m/15m/30m for 60 days and 1h for 730 days; the app says so instead of returning partial data. Intraday positions are not auto-closed at the session end.
