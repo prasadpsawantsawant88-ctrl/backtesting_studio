@@ -331,6 +331,12 @@ def backtest_charts(bid: str, run: str | None = None):
             "cumulative_pnl": r["trade_analysis"].get("cumulative_pnl")}
 
 
+@app.delete("/api/backtests")
+def clear_backtests():
+    """Clear all saved research (every backtest and batch summary). Saved strategies are not touched."""
+    return {"deleted": database.clear_backtests()}
+
+
 @app.delete("/api/backtests/{bid}")
 def backtest_delete(bid: str):
     database.delete_backtest(bid)

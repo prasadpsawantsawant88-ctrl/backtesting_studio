@@ -12,10 +12,16 @@ export default function Saved() {
   const load = () => api('/api/backtests').then(setRows).catch(e => { setRows([]); toast(e.message, 'error'); });
   useEffect(() => { load(); }, []);
   const del = async (id: string) => { if (!confirm('Delete this saved backtest permanently?')) return; await api(`/api/backtests/${id}`, { method: 'DELETE' }); toast('Deleted.'); load(); };
+  const clear = async () => {
+    if (!confirm(`Clear ALL ${rows?.length ?? 0} saved backtests and batch results permanently? Your saved strategies are kept.`)) return;
+    try { const r = await api<{ deleted: number }>('/api/backtests', { method: 'DELETE' }); toast(`Cleared ${r.deleted} saved backtests.`); } catch (e: any) { toast(e.message, 'error'); }
+    load();
+  };
   if (rows == null) return <Skeleton h={200} />;
   return (
     <Card><div className="p-4 lg:pl-[22px] lg:pr-[56px] grid gap-4">
       <Banner kind="info">Runs on synthetic demo data are never listed here.</Banner>
+      {rows.length > 0 && <div className="flex justify-end"><Button variant="danger" onClick={clear}>Clear all saved research</Button></div>}
       {rows.length === 0 ? <Empty icon="saved" text="Nothing saved yet. Every completed backtest appears here." action={<Link href="/new/"><Button variant="primary">New backtest</Button></Link>} /> :
         <DataTable caption="Saved backtests" rows={rows} initialSort={{ key: 'created_at', desc: true }} rowKey={r => r.id}
           cols={[{ key: 'name', label: 'Strategy' }, { key: 'instrument', label: 'Instrument' }, { key: 'created_at', label: 'Created', render: r => dateOnly(r.created_at) },

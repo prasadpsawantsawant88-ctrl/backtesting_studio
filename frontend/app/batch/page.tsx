@@ -52,7 +52,7 @@ function Inner() {
         {bh != null && <p className="text-base13 text-body">Buy and hold over the same window: <strong className={signClass(bh)}>{ret(bh)}</strong> (executable, after costs).</p>}
         <DataTable<Row> caption="Strategy results" rows={rows} pageSizes={[50, 100, 200]} rowKey={r => r.id ?? r.name} empty="Nothing matches this filter."
           cols={[
-            { key: 'name', label: 'Strategy', render: r => r.id && r.status === 'done' ? <Link className="text-primary underline" href={`/results/?id=${r.id}`}>{r.name}</Link> : <span title={r.error ?? ''}>{r.name}</span> },
+            { key: 'name', label: 'Strategy', render: r => r.id && r.status === 'done' ? <Link className="text-primary underline" href={`/results/?id=${r.id}&batch=${id}`}>{r.name}</Link> : <span title={r.error ?? ''}>{r.name}</span> },
             { key: 'section', label: 'Type', render: r => <span className="text-muted">{r.section}</span> },
             { key: 'status', label: 'Status', render: r => r.status === 'done' ? (r.n_trades === 0 ? <Chip>no trades</Chip> : <span className="text-muted">done</span>) : <span className={r.status === 'failed' ? 'text-loss' : 'text-muted'} title={r.error ?? ''}>{r.status}{r.error ? `: ${r.error.slice(0, 60)}` : ''}</span> },
             { key: 'total_return_pct', label: 'Return', align: 'right', render: r => <span className={signClass(r.total_return_pct)}>{ret(r.total_return_pct)}</span> },

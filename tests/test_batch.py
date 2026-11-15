@@ -105,3 +105,11 @@ def test_batch_report_pdf_and_xlsx(client):
     assert "All strategies" in wb.sheetnames and "All trades" in wb.sheetnames
     assert client.get(f"/api/batches/{bid}/report?format=zip").status_code == 422
     assert client.get("/api/batches/nope/report").status_code == 404
+
+
+def test_clear_all_saved_research(client):
+    bid = client.post("/api/backtests/batch", json=body([{"preset": "sma_crossover"}])).json()["id"]
+    wait_batch(client, bid)
+    r = client.delete("/api/backtests")
+    assert r.status_code == 200
+    assert client.get("/api/backtests").json() == []

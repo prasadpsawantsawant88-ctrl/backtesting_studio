@@ -74,6 +74,15 @@ def delete_backtest(bid):
         c.execute("DELETE FROM backtests WHERE id=?", (bid,))
 
 
+def clear_backtests():
+    """Delete every saved backtest and every saved batch summary. Saved strategies and the watchlist are kept."""
+    with _lock, _conn() as c:
+        n = c.execute("SELECT COUNT(*) n FROM backtests").fetchone()["n"]
+        c.execute("DELETE FROM backtests")
+        c.execute("DELETE FROM batches")
+    return n
+
+
 def save_strategy(name, definition):
     """Saving under an existing name creates a new version; old versions are kept."""
     with _lock, _conn() as c:
