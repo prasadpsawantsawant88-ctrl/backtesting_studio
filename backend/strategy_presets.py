@@ -270,6 +270,14 @@ PRESETS = [
      "desc": "Long when price is above its SMA, RSI is between 50 and a cap, and volume exceeds average; nested groups demonstrate AND logic.",
      "params": [P("trend_period", 50, 10, 250), P("max_rsi", 70, 55, 90)], "frequency": "daily", "indicators": ["sma", "rsi", "relative_volume"], "limits": "Many conditions mean few trades."},
 ]
+from .strategy_presets_extra import EXTRA  # noqa: E402  (imports the helpers defined above)
+
+PRESETS.extend(EXTRA)
+# every preset belongs to a section shown separately in the library
+for _p in PRESETS:
+    _p.setdefault("section", "Candlestick strategies" if _p["family"] == "Candlestick patterns" else "Rule templates" if _p["family"] == "User-defined" else "Indicator strategies")
+    if _p["family"] == "Candlestick patterns":
+        _p["family"] = "Reversal patterns" if _p["id"] != "candle_strong_bar" else "Percent-based candle rules"
 PRESET_MAP = {p["id"]: p for p in PRESETS}
 
 

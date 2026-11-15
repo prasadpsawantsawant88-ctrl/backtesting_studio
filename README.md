@@ -70,3 +70,7 @@ Honest limitations:
 - A pattern is flagged on the bar that *completes* it; the order fills at the next open. Candle measures (`candle_body_pct`, shadows, close location, up/down streaks) let you write your own percentage-based patterns.
 - Patterns are drawn as triangles on the chart candles. Presets: Bullish candlestick reversal, Engulfing long/short, Strong bullish candle momentum.
 - Bar sizes: 1m, 5m, 15m, 30m, 1h, daily, weekly, monthly. Yahoo only serves 1m for 7 days, 5m/15m/30m for 60 days and 1h for 730 days; the app says so instead of returning partial data. Intraday positions are not auto-closed at the session end.
+
+## Strategy library
+
+119 presets in three separate sections: **Indicator strategies** (60: trend following, momentum, mean reversion, breakout, volume, volatility), **Candlestick strategies** (53: reversal, continuation, pattern + indicator filter, percent-based candle rules, intraday) and **Rule templates** (6). Every preset is an editable template, not a recommendation.
