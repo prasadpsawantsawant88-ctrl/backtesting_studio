@@ -6,7 +6,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import cm
 from reportlab.platypus import Image, KeepTogether, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
@@ -169,6 +169,23 @@ def _strategy_section(result, ss, body, small):
     return E
 
 
+def _worked_blocks(conds, small):
+    """The arithmetic behind every condition: real prices, formula, threshold, PASS / FAIL."""
+    out = []
+    for it, pre in conds:
+        if not it.get("worked"):
+            continue
+        out.append(Paragraph(_rich(f"{{b}}How the {pre.lower()} check was worked out: {it['text']}{{/b}}"), small))
+        n = 0
+        for w in it["worked"]:
+            if w["ok"] is not None:
+                n += 1
+            num = f"{n}. " if w["ok"] is not None else ""
+            mark = "" if w["ok"] is None else ("  {g}{b}PASS{/b}{/c}" if w["ok"] else "  {r}{b}FAIL{/b}{/c}")
+            out.append(Paragraph(_rich(num + w["text"]) + _rich(mark), ParagraphStyle("w", parent=small, leftIndent=10, firstLineIndent=-6)))
+    return out
+
+
 def _journal(result, run, ss, body, small, max_trades=MAX_JOURNAL, max_charts=MAX_TRADE_CHARTS):
     """Every trade written out: why it entered, why it exited, and exactly what it earned or lost."""
     ex = run.get("explain") or {}
@@ -197,6 +214,7 @@ def _journal(result, run, ss, body, small, max_trades=MAX_JOURNAL, max_charts=MA
         if conds:
             block += [Paragraph("Conditions checked on the signal bar (MET = true):", small)]
             block += [Paragraph(_rich(f"{pre}: [{'MET' if it['met'] else 'not met'}] {it['text']} - {it['values']}"), small) for it, pre in conds]
+            block += _worked_blocks(conds, small)
         if t in mini:
             i0 = max(0, min(int(_idx(run, t["EntryTime"])), len(run["price"]) - 1) - 12)
             i1 = min(len(run["price"]), int(_idx(run, t["ExitTime"])) + 13)

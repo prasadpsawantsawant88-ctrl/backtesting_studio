@@ -3,6 +3,8 @@ actual numbers, and why a stop, target or holding limit closed a trade. Built fr
 simulation used, evaluated on history up to the window end only."""
 import numpy as np
 
+from .candle_explainer import explain_pattern
+from .candlestick_patterns import PATTERNS
 from .indicators import CATALOG, PRICE_FIELDS
 from .strategy_compiler import Compiler, evaluate
 from .strategy_schema import COMPARE_OPS, CROSS_OPS, TREND_OPS, _condition_text, _is_group
@@ -72,11 +74,71 @@ def _leaves(group):
             yield n
 
 
+def _what(o):
+    """One line saying what an indicator is, taken from the catalog. Price fields need none."""
+    name = o.get("ind") or ""
+    return None if o.get("value") is not None or name in PRICE_FIELDS or name not in CATALOG else f"{_short(o)} is: {CATALOG[name]['desc'].rstrip('.')}."
+
+
+def _worked(comp, c, g, state, met):
+    """Step-by-step arithmetic for one condition on bar g: list of {"text", "ok"} (ok None = information only)."""
+    op, ln = c["operator"], _short(c["left"])
+    name = (c["left"] or {}).get("ind") or ""
+    L = comp.series(c["left"])
+    if name.startswith("cdl_") and name[4:] in PATTERNS and op in ("eq", "ge", "gt"):
+        params = {**PATTERNS[name[4:]][3], **((c["left"] or {}).get("params") or {})}
+        r = explain_pattern(comp.df, name[4:], params, g)
+        lines = [{"text": "Candles involved (prices in the instrument's currency):", "ok": None}] + [{"text": t, "ok": None} for t in r["candles"]] + r["checks"]
+        lines.append({"text": ("All checks passed, so the pattern completed on this bar's close." if r["passed"] else "At least one check failed, so the pattern was not present on this bar."), "ok": r["passed"]})
+        return lines
+    lines = [{"text": t, "ok": None} for t in (_what(c["left"]), _what(c["right"]) if c.get("right") else None) if t]
+    if op in COMPARE_OPS:
+        R = comp.series(c["right"])
+        l, r = L[g], R[g]
+        diff = l - r
+        pct = f" ({diff / r * 100:+.2f}% of {_short(c['right'])})" if r and not np.isnan(r) and c["right"].get("value") is None else ""
+        words = {"gt": "above", "ge": "at or above", "lt": "below", "le": "at or below", "eq": "equal to"}[op]
+        lines += [{"text": f"{ln} on the signal bar = {_num(l)}", "ok": None}, {"text": f"{_short(c['right'])} = {_num(r)}", "ok": None},
+                  {"text": f"Test: is {ln} {words} {_short(c['right'])}?  {_num(l)} {COMPARE_OPS[op]} {_num(r)}  (difference {diff:+,.2f}{pct})", "ok": bool(met)}]
+    elif op in CROSS_OPS:
+        R = comp.series(c["right"])
+        l0, r0, l1, r1 = _at(L, g - 1), _at(R, g - 1), L[g], R[g]
+        up = op == "crosses_above"
+        lines += [{"text": f"Previous bar: {ln} {_num(l0)} vs {_short(c['right'])} {_num(r0)}  ->  {ln} was {'at or below' if up else 'at or above'} it: {(l0 <= r0) if up else (l0 >= r0)}", "ok": None},
+                  {"text": f"This bar: {ln} {_num(l1)} vs {_short(c['right'])} {_num(r1)}  ->  {ln} is {'above' if up else 'below'} it: {(l1 > r1) if up else (l1 < r1)}", "ok": None},
+                  {"text": f"Test: {ln} {'crosses above' if up else 'crosses below'} {_short(c['right'])} = was {'below or equal' if up else 'above or equal'} on the previous bar AND is {'above' if up else 'below'} now", "ok": bool(met)}]
+    elif op in TREND_OPS:
+        k = int(c["right"]["value"])
+        vals = [_at(L, j) for j in range(g - k, g + 1)]
+        steps = [f"{_num(vals[i])} -> {_num(vals[i + 1])} ({'up' if vals[i + 1] > vals[i] else 'down' if vals[i + 1] < vals[i] else 'flat'})" for i in range(len(vals) - 1)]
+        lines += [{"text": f"{ln} over the last {k + 1} bars, oldest first: " + "; ".join(steps), "ok": None},
+                  {"text": f"Test: {ln} {'rose' if op == 'rising_for' else 'fell'} on each of the last {k} bars", "ok": bool(met)}]
+    else:
+        pct = c["right"]["value"]
+        ref = c["reference"]
+        if ref["type"] == "entry_price":
+            base, what = (state or {}).get("entry_price", np.nan), "the entry price"
+        elif ref["type"] == "bars_ago":
+            base, what = _at(L, g - int(ref.get("bars", 1))), f"its value {int(ref.get('bars', 1))} bar(s) earlier"
+        else:
+            nm = "rolling_high" if ref["type"] == "rolling_high" else "rolling_low"
+            base = comp.series({"ind": nm, "params": {"period": int(ref.get("period", 20))}})[g]
+            what = f"the {'highest high' if nm == 'rolling_high' else 'lowest low'} of the previous {int(ref.get('period', 20))} bars"
+        change = (L[g] / base - 1) * 100 if base and not np.isnan(base) else np.nan
+        lines += [{"text": f"{ln} on the signal bar = {_num(L[g])}", "ok": None}, {"text": f"Reference: {what} = {_num(base)}", "ok": None},
+                  {"text": f"Change = ({_num(L[g])} / {_num(base)} - 1) x 100 = {change:+.2f}%; the rule asks for {'at least' if op == 'pct_change_gte' else 'at most'} {pct:g}%", "ok": bool(met)}]
+    return lines
+
+
 def _explain_group(comp, group, g, state):
     items = []
     for c in _leaves(group):
         met = evaluate(comp.condition(c), g, state)
-        items.append({"text": _condition_text(c).replace(EVENT_SUFFIX, ""), "values": _values(comp, c, g, state), "met": bool(met)})
+        try:
+            worked = _worked(comp, c, g, state, met)
+        except Exception:        # the worked lines are extra detail; never lose the main explanation
+            worked = []
+        items.append({"text": _condition_text(c).replace(EVENT_SUFFIX, ""), "values": _values(comp, c, g, state), "met": bool(met), "worked": worked})
     return items
 
 

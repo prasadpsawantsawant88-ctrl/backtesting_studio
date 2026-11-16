@@ -113,3 +113,24 @@ def test_clear_all_saved_research(client):
     r = client.delete("/api/backtests")
     assert r.status_code == 200
     assert client.get("/api/backtests").json() == []
+
+
+def test_trade_reasons_carry_worked_arithmetic(client):
+    ids = ["sma_crossover", "rsi_reversion", "cdl_hammer", "bollinger_reversion"]
+    bid = client.post("/api/backtests/batch", json=body([{"preset": i} for i in ids])).json()["id"]
+    b = wait_batch(client, bid)
+    seen = 0
+    for it in b["items"]:
+        if it["status"] != "done":
+            continue
+        res = client.get(f"/api/backtests/{it['id']}/results").json()
+        for run in res["runs"]:
+            for ex in run["explain"].values():
+                for side in ("entry", "exit"):
+                    for item in ex[side]["items"]:
+                        assert item["worked"], (it["name"], item["text"])
+                        assert all("text" in w and "ok" in w for w in item["worked"])
+                        seen += 1
+                        if side == "entry":
+                            assert item["worked"][-1]["ok"] is True, (it["name"], item["worked"][-1])
+    assert seen > 0

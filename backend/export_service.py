@@ -3,6 +3,7 @@ import io
 import json
 import zipfile
 import pandas as pd
+from openpyxl.styles import Alignment
 
 
 def inr(x, dec=2):
@@ -81,6 +82,16 @@ def csv_single(result, run, name):
     return f[name].to_csv(index=False).encode()
 
 
+def _steps(reason):
+    """The worked arithmetic of every condition, one line per step, PASS / FAIL marked."""
+    lines = []
+    for it in reason.get("items", []):
+        if it.get("worked"):
+            lines.append(f"[{'MET' if it['met'] else 'not met'}] {it['text']}")
+            lines += ["   " + w["text"] + ("" if w["ok"] is None else "  -> PASS" if w["ok"] else "  -> FAIL") for w in it["worked"]]
+    return "\n".join(lines)
+
+
 def _journal_frame(run):
     """One row per trade: what the rules saw at entry and exit, and what the trade earned."""
     ex = run.get("explain") or {}
@@ -92,10 +103,10 @@ def _journal_frame(run):
         rows.append({
             "Trade": t["TradeNo"], "Side": t["Side"], "Entry signal bar": e.get("signal_date"), "Entry date": t["EntryTime"], "Entry price": t["EntryPrice"],
             "Shares": abs(t["Size"]), "Why entered": e.get("summary") or t.get("EntryWhy"),
-            "Entry conditions (values)": " | ".join(f"{'MET' if i['met'] else 'not met'}: {i['text']} [{i['values']}]" for i in e.get("items", [])),
+            "Entry step by step": _steps(e), "Entry conditions (values)": " | ".join(f"{'MET' if i['met'] else 'not met'}: {i['text']} [{i['values']}]" for i in e.get("items", [])),
             "Exit signal bar": x.get("signal_date"), "Exit date": t["ExitTime"], "Exit price": t["ExitPrice"], "Exit type": t["ExitSignal"],
             "Why exited": x.get("summary") or t.get("ExitWhy"),
-            "Exit conditions (values)": " | ".join(f"{'MET' if i['met'] else 'not met'}: {i['text']} [{i['values']}]" for i in x.get("items", [])),
+            "Exit step by step": _steps(x), "Exit conditions (values)": " | ".join(f"{'MET' if i['met'] else 'not met'}: {i['text']} [{i['values']}]" for i in x.get("items", [])),
             "Gross P&L": t["GrossPnL"], "Fees": t["Fees"], "Slippage cost": t["SlippageCost"], "Net P&L": t["NetPnL"], "Return %": t["ReturnPct"],
             "Duration": t["Duration"], "Cumulative net P&L": round(cum, 2),
         })
@@ -129,6 +140,10 @@ def xlsx_bytes(result, run):
             for col in ws.columns:
                 width = max(len(str(c.value)) if c.value is not None else 0 for c in col[:200])
                 ws.column_dimensions[col[0].column_letter].width = min(max(10, width + 2), 70)
+                if str(col[0].value or "").endswith("step by step"):      # worked arithmetic is multi-line text
+                    ws.column_dimensions[col[0].column_letter].width = 90
+                    for c in col[1:]:
+                        c.alignment = Alignment(wrap_text=True, vertical="top")
     return buf.getvalue()
 
 

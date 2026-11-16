@@ -20,12 +20,13 @@ from reportlab.platypus import Image, KeepTogether, PageBreak, Paragraph, Simple
 from reportlab.platypus.tableofcontents import TableOfContents
 
 from . import database, job_manager
+from .export_service import _steps
 from .report_service import _chart, _f, _journal, _k, _money, _p, _price_chart, _signed, _strategy_section, _table
 
 DPI = 95                   # smaller images keep a 100+ strategy report a sane size
 MIN_TRADES = 5             # fewer trades than this is flagged as low confidence
 TRADES_IN_TABLE = 300
-JOURNAL_TRADES = 25
+JOURNAL_TRADES = 10          # each trade now carries its worked arithmetic, so keep this modest; all trades are in the Excel file
 TOP = 5
 RULE = "Historical simulation for research only. It is not investment advice, and past performance does not guarantee future returns."
 
@@ -386,7 +387,7 @@ def xlsx_bytes(batch_id, window=None):
             cum += t["NetPnL"]
             e, x = (ex.get(str(t["TradeNo"])) or {}).get("entry") or {}, (ex.get(str(t["TradeNo"])) or {}).get("exit") or {}
             trades.append({"Strategy": r["name"], "Trade": t["TradeNo"], "Side": t["Side"], "Entry date": t["EntryTime"], "Entry price": t["EntryPrice"], "Why entered": e.get("summary") or t.get("EntryWhy"),
-                           "Exit date": t["ExitTime"], "Exit price": t["ExitPrice"], "Exit type": t["ExitSignal"], "Why exited": x.get("summary") or t.get("ExitWhy"), "Shares": abs(t["Size"]),
+                           "Exit date": t["ExitTime"], "Exit price": t["ExitPrice"], "Exit type": t["ExitSignal"], "Why exited": x.get("summary") or t.get("ExitWhy"), "Entry step by step": _steps(e), "Exit step by step": _steps(x), "Shares": abs(t["Size"]),
                            "Gross P&L": t["GrossPnL"], "Fees": t["Fees"], "Slippage": t["SlippageCost"], "Net P&L": t["NetPnL"], "Return %": t["ReturnPct"], "Duration": t["Duration"], "Cumulative net P&L (this strategy)": round(cum, 2)})
     bl = blend([r for r in rows if r["stats"]], window)
     blend_rows = [{"Measure": "Total return %", "Value": bl["return"]}, {"Measure": "CAGR %", "Value": bl["cagr"]}, {"Measure": "Max drawdown %", "Value": bl["dd"]}, {"Measure": "Annualised volatility %", "Value": bl["vol"]},

@@ -18,7 +18,7 @@ export interface PriceRun {
   overlays?: { name: string; label: string; y: (number | null)[]; marker?: string }[];
   panels?: { title: string; levels: number[]; series: { name: string; label: string; y: (number | null)[] }[] }[];
 }
-export interface Reason { summary: string; signal_date: string | null; fill_date: string; fill_price: number; logic: string | null; kind?: string; items: { text: string; values: string; met: boolean }[] }
+export interface Reason { summary: string; signal_date: string | null; fill_date: string; fill_price: number; logic: string | null; kind?: string; items: { text: string; values: string; met: boolean; worked?: { text: string; ok: boolean | null }[] }[] }
 const wrap = (txt: string, n = 62) => txt.replace(new RegExp(`(.{1,${n}})(\\s+|$)`, 'g'), '$1<br>').replace(/<br>$/, '');
 const key = (s: string) => (s.endsWith(' 00:00:00') ? s.slice(0, 10) : s);
 type Kind = 'candles' | 'ohlc' | 'line';
@@ -232,7 +232,10 @@ function ReasonCard({ title, r }: { title: string; r?: Reason }) {
         <ul className="grid gap-1">{r.items.map((i, k) => (
           <li key={k} className="flex gap-2 items-start text-base13">
             <Icon name={i.met ? 'check' : 'cross'} size={14} className={i.met ? 'text-gain mt-[3px]' : 'text-muted mt-[3px]'} />
-            <span className="min-w-0"><span className={i.met ? 'text-text' : 'text-muted'}>{i.text}</span><br /><span className="text-chip text-muted num break-words">{i.values}</span></span>
+            <span className="min-w-0"><span className={i.met ? 'text-text' : 'text-muted'}>{i.text}</span><br /><span className="text-chip text-muted num break-words">{i.values}</span>
+              {i.worked && i.worked.length > 0 && <details className="mt-1"><summary className="text-chip text-primary cursor-pointer">Show the step-by-step working</summary>
+                <ol className="grid gap-1 mt-1 pl-1">{i.worked.map((w, n) => (
+                  <li key={n} className="text-chip text-body num break-words">{w.text}{w.ok != null && <strong className={w.ok ? 'text-gain ml-1' : 'text-loss ml-1'}>{w.ok ? 'PASS' : 'FAIL'}</strong>}</li>))}</ol></details>}</span>
           </li>))}</ul></>}
     </div>
   );
