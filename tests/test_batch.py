@@ -134,3 +134,31 @@ def test_trade_reasons_carry_worked_arithmetic(client):
                         if side == "entry":
                             assert item["worked"][-1]["ok"] is True, (it["name"], item["worked"][-1])
     assert seen > 0
+
+
+def test_todays_signals(client, monkeypatch):
+    from backend import data_provider, job_manager, signal_service
+    always = {"definition": {"name": "Always in", "mode": "long_only", "entry_rules": {"logic": "AND", "conditions": [{"left": {"ind": "close"}, "operator": "gt", "right": {"value": 0}}]},
+                             "exit_rules": {"logic": "OR", "conditions": []}, "risk": {"stop_loss_pct": 5, "take_profit_pct": 10}}}
+    never = {"definition": {"name": "Never in", "mode": "long_only", "entry_rules": {"logic": "AND", "conditions": [{"left": {"ind": "close"}, "operator": "lt", "right": {"value": 0}}]},
+                            "exit_rules": {"logic": "OR", "conditions": []}}}
+    bid = client.post("/api/backtests/batch", json=body([always, never, {"preset": "rsi_reversion"}])).json()["id"]
+    b = wait_batch(client, bid)
+    assert [i["status"] for i in b["items"]] == ["done"] * 3
+    # synthetic prices are refused: the signal would mean nothing
+    r = client.get(f"/api/batches/{bid}/signals")
+    assert r.status_code == 422 and "real prices" in r.json()["detail"]
+    # pretend the batch used a real provider, but serve synthetic prices to keep the test offline
+    real = {**job_manager.batch_status(bid), "synthetic": False, "data": {**b["data"], "provider": "yfinance"}}
+    monkeypatch.setattr(signal_service.job_manager, "batch_status", lambda _id: real)
+    monkeypatch.setattr(signal_service, "load_history", lambda sym, start, end, interval, provider, adjusted, refresh: data_provider.load_history(sym, "2021-01-01", "2023-06-30", interval, "synthetic_demo", True, False))
+    out = client.get(f"/api/batches/{bid}/signals").json()
+    by = {x["name"]: x for x in out["rows"]}
+    assert out["n_strategies"] == 3 and out["bar_date"] and out["last_close"] > 0 and "not advice" in out["disclaimer"]
+    a = by["Always in"]
+    assert a["signal"] == "long" and a["stop"] == round(out["last_close"] * 0.95, 2) and a["target"] == round(out["last_close"] * 1.10, 2)
+    assert a["items"][0]["met"] and a["items"][0]["worked"] and "Entry rules are true" in a["summary"]
+    assert by["Never in"]["signal"] == "none" and by["Never in"]["summary"].startswith("0 of 1")
+    assert out["rows"][0]["name"] == "Always in" and out["n_long"] >= 1
+    monkeypatch.undo()
+    assert client.get("/api/batches/nope/signals").status_code == 404

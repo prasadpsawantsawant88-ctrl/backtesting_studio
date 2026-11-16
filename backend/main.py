@@ -11,7 +11,7 @@ from fastapi import Body, FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import batch_report_service, database, export_service, job_manager, report_service
+from . import batch_report_service, signal_service, database, export_service, job_manager, report_service
 from .data_provider import INTERVALS, PROVIDERS, DataError, load_history, warmup_start
 from .data_validation import data_quality_report
 from .indicators import catalog_for_api
@@ -247,6 +247,17 @@ def batch_status(bid: str):
 @app.post("/api/batches/{bid}/cancel")
 def batch_cancel(bid: str):
     return {"cancelled": job_manager.cancel_batch(bid)}
+
+
+@app.get("/api/batches/{bid}/signals")
+def batch_signals(bid: str, include_today: bool = False):
+    """Which strategies of this batch have an entry signal on the latest completed bar (fresh data, same rules)."""
+    try:
+        return signal_service.scan(bid, include_today)
+    except KeyError as exc:
+        raise HTTPException(404, str(exc.args[0]))
+    except (ValueError, DataError) as exc:
+        raise HTTPException(422, str(exc))
 
 
 @app.get("/api/batches/{bid}/report")
