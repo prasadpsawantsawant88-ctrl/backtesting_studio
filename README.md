@@ -6,7 +6,9 @@ A backtest is a simulation of the past, not a forecast, and nothing here implies
 
 ## Run it
 
-**One click:** double-click `start.bat` on Windows (or run `./start.sh` on macOS/Linux). The first run installs everything and builds the web app; after that it starts in seconds and opens your browser. Close the window to stop it.
+**One click:** double-click `start.bat` on Windows, or `start.command` on a Mac (or run `./start.sh` in a terminal on macOS/Linux). The first run installs everything and builds the web app; after that it starts in seconds and opens your browser. Close the window to stop it.
+
+**Mac notes:** you need Python 3.11 or newer (the one that ships with macOS is usually older; `brew install python` or the installer from python.org works) and, for the first build only, Node.js (`brew install node`). If macOS refuses to open `start.command` because it was downloaded, right-click it, choose Open, then Open again. If double-clicking does nothing, open Terminal in this folder and run `chmod +x start.command start.sh`, or just run `./start.sh`.
 
 Manual steps:
 
