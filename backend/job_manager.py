@@ -79,6 +79,9 @@ def submit_batch(body):
         raise ValueError(f"A batch can hold at most {MAX_BATCH} strategies.")
     if any(b["status"] in ("queued", "running") for b in _batches.values()):
         raise RuntimeError("Another batch is still running. Wait for it to finish or cancel it.")
+    from . import universe_run_service
+    if universe_run_service.is_running():
+        raise RuntimeError("A Top 100 run is going. Wait for it to finish or cancel it so two heavy jobs do not compete.")
     base = body.get("base") or {}
     if not base.get("instrument"):
         raise ValueError("Choose an asset first.")

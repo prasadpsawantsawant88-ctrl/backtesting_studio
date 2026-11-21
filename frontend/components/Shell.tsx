@@ -10,10 +10,10 @@ import { useApp } from '@/lib/state';
 const GROUPS: { items: [string, string, IconName][]; gapBefore: number }[] = [
   { gapBefore: 0, items: [['/', 'Dashboard', 'dashboard'], ['/new/', 'New Backtest', 'new']] },
   { gapBefore: 28, items: [['/builder/', 'Strategy Builder', 'builder'], ['/library/', 'Strategy Library', 'library'], ['/results/', 'Backtest Results', 'results']] },
-  { gapBefore: 28, items: [['/compare/', 'Strategy Comparison', 'compare'], ['/saved/', 'Saved Research', 'saved']] },
+  { gapBefore: 28, items: [['/compare/', 'Strategy Comparison', 'compare'], ['/universe/', 'Top 100 Scan', 'dashboard'], ['/saved/', 'Saved Research', 'saved']] },
 ];
 const BOTTOM: [string, string, IconName][] = [['/settings/', 'Data Sources and Settings', 'settings'], ['/help/', 'Help', 'help'], ['/account/', 'Account', 'account']];
-const TITLES: Record<string, string> = { '/': 'Dashboard', '/new': 'New backtest', '/builder': 'Strategy builder', '/library': 'Strategy library', '/results': 'Backtest results', '/compare': 'Strategy comparison', '/saved': 'Saved research', '/settings': 'Data sources and settings', '/help': 'Help', '/account': 'Account' };
+const TITLES: Record<string, string> = { '/': 'Dashboard', '/new': 'New backtest', '/builder': 'Strategy builder', '/library': 'Strategy library', '/results': 'Backtest results', '/compare': 'Strategy comparison', '/saved': 'Saved research', '/universe': 'Top 100 scan', '/settings': 'Data sources and settings', '/help': 'Help', '/account': 'Account' };
 
 function NavItem({ href, label, icon, active, rail, onClick }: { href: string; label: string; icon: IconName; active: boolean; rail: boolean; onClick: () => void }) {
   return (

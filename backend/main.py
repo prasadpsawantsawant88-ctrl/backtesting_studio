@@ -2,16 +2,19 @@
 
 Research and backtesting only: there is no broker connection and no order routing anywhere in this code base.
 """
+import io
 import json
 import re
+import threading
 from pathlib import Path
 
 import backtesting
+import pandas as pd
 from fastapi import Body, FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import batch_report_service, signal_service, database, export_service, job_manager, report_service
+from . import universe_run_service, universe_service, batch_report_service, signal_service, database, export_service, job_manager, report_service
 from .data_provider import INTERVALS, PROVIDERS, DataError, load_history, warmup_start
 from .data_validation import data_quality_report
 from .indicators import catalog_for_api
@@ -23,6 +26,7 @@ ASSETS = json.loads((ROOT / "data" / "assets_seed.json").read_text())
 
 app = FastAPI(title="Backtesting Studio", version="0.1.0")
 database.init_db()
+universe_run_service.recover()
 
 
 # ---------------- assets & data ----------------
@@ -247,6 +251,91 @@ def batch_status(bid: str):
 @app.post("/api/batches/{bid}/cancel")
 def batch_cancel(bid: str):
     return {"cancelled": job_manager.cancel_batch(bid)}
+
+
+# ---------------- Top 100 universe run ----------------
+@app.get("/api/universe/top100")
+def universe_top100():
+    """The current Top 100 list (cache or bundled; never blocks on the network)."""
+    return {**universe_service.top100(), "refresh": universe_service.status()}
+
+
+@app.post("/api/universe/refresh")
+def universe_refresh():
+    """Start a live refresh (NSE Nifty 500 list + Yahoo market caps) in the background; poll /api/universe/top100 for its status."""
+    if universe_service.status()["state"] == "running":
+        raise HTTPException(409, "A refresh is already running.")
+    threading.Thread(target=universe_service.refresh_live, daemon=True).start()
+    return universe_service.status()
+
+
+@app.post("/api/universe/runs")
+def universe_start(body: dict):
+    try:
+        return {"id": universe_run_service.start(body)}
+    except (ValueError, KeyError) as exc:
+        raise HTTPException(422, str(exc.args[0]))
+    except RuntimeError as exc:
+        raise HTTPException(409, str(exc))
+
+
+@app.get("/api/universe/runs")
+def universe_list():
+    return database.list_universe_runs()
+
+
+@app.get("/api/universe/runs/{rid}")
+def universe_get(rid: str):
+    r = universe_run_service.get(rid)
+    if not r:
+        raise HTTPException(404, "Run not found.")
+    return r
+
+
+@app.post("/api/universe/runs/{rid}/cancel")
+def universe_cancel(rid: str):
+    return {"cancelled": universe_run_service.cancel(rid)}
+
+
+@app.post("/api/universe/runs/{rid}/resume")
+def universe_resume(rid: str, retry_failed: bool = False):
+    try:
+        return {"id": universe_run_service.resume(rid, retry_failed)}
+    except KeyError as exc:
+        raise HTTPException(404, str(exc.args[0]))
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(409, str(exc))
+
+
+@app.get("/api/universe/runs/{rid}/results")
+def universe_results(rid: str, min_trades: int = 5):
+    run = universe_run_service.get(rid)
+    if not run:
+        raise HTTPException(404, "Run not found.")
+    return {"rows": universe_run_service.result_rows(run), "summary": universe_run_service.summary(run, min_trades)}
+
+
+@app.get("/api/universe/runs/{rid}/export")
+def universe_export(rid: str, format: str = "xlsx", min_trades: int = 5):
+    run = universe_run_service.get(rid)
+    if not run:
+        raise HTTPException(404, "Run not found.")
+    frames = universe_run_service.export_frames(run, min_trades)
+    if format == "csv":
+        return Response(frames["Results"].to_csv(index=False), media_type="text/csv", headers=_cd(f"top100_{rid}_results.csv"))
+    if format == "xlsx":
+        buf = io.BytesIO()
+        with pd.ExcelWriter(buf, engine="openpyxl") as xw:
+            for name, df in frames.items():
+                df.to_excel(xw, sheet_name=name, index=False)
+                ws = xw.sheets[name]
+                ws.freeze_panes = "A2"
+                for col in ws.columns:
+                    ws.column_dimensions[col[0].column_letter].width = min(60, max(10, max(len(str(c.value)) if c.value is not None else 0 for c in col[:200]) + 2))
+        return Response(buf.getvalue(), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", headers=_cd(f"top100_{rid}.xlsx"))
+    raise HTTPException(422, "format must be csv or xlsx.")
 
 
 @app.get("/api/batches/{bid}/signals")

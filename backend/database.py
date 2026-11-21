@@ -23,6 +23,7 @@ def init_db():
         CREATE TABLE IF NOT EXISTS strategies (
             id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, version INTEGER, created_at TEXT, definition_json TEXT);
         CREATE TABLE IF NOT EXISTS batches (id TEXT PRIMARY KEY, created_at TEXT, summary_json TEXT);
+        CREATE TABLE IF NOT EXISTS universe_runs (id TEXT PRIMARY KEY, created_at TEXT, updated_at TEXT, status TEXT, summary_json TEXT);
         CREATE TABLE IF NOT EXISTS watchlist (symbol TEXT PRIMARY KEY, added_at TEXT);
         """)
         cols = [r["name"] for r in c.execute("PRAGMA table_info(backtests)")]
@@ -69,6 +70,39 @@ def get_batch(bid):
     return json.loads(r["summary_json"]) if r else None
 
 
+def save_universe_run(rid, status, summary):
+    with _lock, _conn() as c:
+        c.execute("INSERT INTO universe_runs (id, created_at, updated_at, status, summary_json) VALUES (?,?,?,?,?) "
+                  "ON CONFLICT(id) DO UPDATE SET updated_at=excluded.updated_at, status=excluded.status, summary_json=excluded.summary_json",
+                  (rid, summary.get("created_at") or now(), now(), status, json.dumps(summary)))
+
+
+def get_universe_run(rid):
+    with _lock, _conn() as c:
+        r = c.execute("SELECT status, summary_json FROM universe_runs WHERE id=?", (rid,)).fetchone()
+    if not r:
+        return None
+    d = json.loads(r["summary_json"])
+    d["status"] = r["status"]                 # the column is the truth: interrupt_universe_runs only updates it
+    return d
+
+
+def list_universe_runs():
+    with _lock, _conn() as c:
+        rows = c.execute("SELECT id, created_at, status, summary_json FROM universe_runs ORDER BY created_at DESC").fetchall()
+    out = []
+    for r in rows:
+        s = json.loads(r["summary_json"])
+        out.append({"id": r["id"], "created_at": r["created_at"], "status": r["status"], "n_companies": len(s["companies"]), "counts": s.get("counts"), "universe": s.get("universe")})
+    return out
+
+
+def interrupt_universe_runs():
+    """A run left 'running' by a closed app or crash is marked interrupted so it can be resumed."""
+    with _lock, _conn() as c:
+        c.execute("UPDATE universe_runs SET status='interrupted' WHERE status IN ('running','queued')")
+
+
 def delete_backtest(bid):
     with _lock, _conn() as c:
         c.execute("DELETE FROM backtests WHERE id=?", (bid,))
@@ -80,6 +114,7 @@ def clear_backtests():
         n = c.execute("SELECT COUNT(*) n FROM backtests").fetchone()["n"]
         c.execute("DELETE FROM backtests")
         c.execute("DELETE FROM batches")
+        c.execute("DELETE FROM universe_runs")
     return n
 
 

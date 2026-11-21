@@ -1,0 +1,606 @@
+{
+ "note": "Best-effort snapshot of large NSE companies in rough market-cap order. Edit freely: this file is only used when the live Nifty 500 + market-cap refresh is unavailable. Tickers change over time; companies whose ticker no longer returns data are reported as failed in a run.",
+ "as_of": "2026-11",
+ "companies": [
+  {
+   "rank": 1,
+   "symbol": "RELIANCE.NS",
+   "name": "Reliance Industries",
+   "sector": "Energy"
+  },
+  {
+   "rank": 2,
+   "symbol": "HDFCBANK.NS",
+   "name": "HDFC Bank",
+   "sector": "Banking"
+  },
+  {
+   "rank": 3,
+   "symbol": "BHARTIARTL.NS",
+   "name": "Bharti Airtel",
+   "sector": "Telecom"
+  },
+  {
+   "rank": 4,
+   "symbol": "TCS.NS",
+   "name": "Tata Consultancy Services",
+   "sector": "IT"
+  },
+  {
+   "rank": 5,
+   "symbol": "ICICIBANK.NS",
+   "name": "ICICI Bank",
+   "sector": "Banking"
+  },
+  {
+   "rank": 6,
+   "symbol": "SBIN.NS",
+   "name": "State Bank of India",
+   "sector": "Banking"
+  },
+  {
+   "rank": 7,
+   "symbol": "INFY.NS",
+   "name": "Infosys",
+   "sector": "IT"
+  },
+  {
+   "rank": 8,
+   "symbol": "LICI.NS",
+   "name": "Life Insurance Corporation",
+   "sector": "Insurance"
+  },
+  {
+   "rank": 9,
+   "symbol": "HINDUNILVR.NS",
+   "name": "Hindustan Unilever",
+   "sector": "FMCG"
+  },
+  {
+   "rank": 10,
+   "symbol": "ITC.NS",
+   "name": "ITC",
+   "sector": "FMCG"
+  },
+  {
+   "rank": 11,
+   "symbol": "LT.NS",
+   "name": "Larsen & Toubro",
+   "sector": "Capital Goods"
+  },
+  {
+   "rank": 12,
+   "symbol": "BAJFINANCE.NS",
+   "name": "Bajaj Finance",
+   "sector": "Financial Services"
+  },
+  {
+   "rank": 13,
+   "symbol": "HCLTECH.NS",
+   "name": "HCL Technologies",
+   "sector": "IT"
+  },
+  {
+   "rank": 14,
+   "symbol": "KOTAKBANK.NS",
+   "name": "Kotak Mahindra Bank",
+   "sector": "Banking"
+  },
+  {
+   "rank": 15,
+   "symbol": "SUNPHARMA.NS",
+   "name": "Sun Pharmaceutical",
+   "sector": "Pharma"
+  },
+  {
+   "rank": 16,
+   "symbol": "MARUTI.NS",
+   "name": "Maruti Suzuki",
+   "sector": "Auto"
+  },
+  {
+   "rank": 17,
+   "symbol": "M&M.NS",
+   "name": "Mahindra & Mahindra",
+   "sector": "Auto"
+  },
+  {
+   "rank": 18,
+   "symbol": "AXISBANK.NS",
+   "name": "Axis Bank",
+   "sector": "Banking"
+  },
+  {
+   "rank": 19,
+   "symbol": "ULTRACEMCO.NS",
+   "name": "UltraTech Cement",
+   "sector": "Cement"
+  },
+  {
+   "rank": 20,
+   "symbol": "NTPC.NS",
+   "name": "NTPC",
+   "sector": "Power"
+  },
+  {
+   "rank": 21,
+   "symbol": "BAJAJFINSV.NS",
+   "name": "Bajaj Finserv",
+   "sector": "Financial Services"
+  },
+  {
+   "rank": 22,
+   "symbol": "ONGC.NS",
+   "name": "Oil and Natural Gas Corporation",
+   "sector": "Energy"
+  },
+  {
+   "rank": 23,
+   "symbol": "ADANIPORTS.NS",
+   "name": "Adani Ports and SEZ",
+   "sector": "Infrastructure"
+  },
+  {
+   "rank": 24,
+   "symbol": "TITAN.NS",
+   "name": "Titan Company",
+   "sector": "Consumer Durables"
+  },
+  {
+   "rank": 25,
+   "symbol": "ADANIENT.NS",
+   "name": "Adani Enterprises",
+   "sector": "Conglomerate"
+  },
+  {
+   "rank": 26,
+   "symbol": "BEL.NS",
+   "name": "Bharat Electronics",
+   "sector": "Defence"
+  },
+  {
+   "rank": 27,
+   "symbol": "POWERGRID.NS",
+   "name": "Power Grid Corporation",
+   "sector": "Power"
+  },
+  {
+   "rank": 28,
+   "symbol": "WIPRO.NS",
+   "name": "Wipro",
+   "sector": "IT"
+  },
+  {
+   "rank": 29,
+   "symbol": "COALINDIA.NS",
+   "name": "Coal India",
+   "sector": "Mining"
+  },
+  {
+   "rank": 30,
+   "symbol": "JSWSTEEL.NS",
+   "name": "JSW Steel",
+   "sector": "Metals"
+  },
+  {
+   "rank": 31,
+   "symbol": "TATASTEEL.NS",
+   "name": "Tata Steel",
+   "sector": "Metals"
+  },
+  {
+   "rank": 32,
+   "symbol": "ASIANPAINT.NS",
+   "name": "Asian Paints",
+   "sector": "Consumer"
+  },
+  {
+   "rank": 33,
+   "symbol": "NESTLEIND.NS",
+   "name": "Nestle India",
+   "sector": "FMCG"
+  },
+  {
+   "rank": 34,
+   "symbol": "HINDALCO.NS",
+   "name": "Hindalco Industries",
+   "sector": "Metals"
+  },
+  {
+   "rank": 35,
+   "symbol": "GRASIM.NS",
+   "name": "Grasim Industries",
+   "sector": "Cement"
+  },
+  {
+   "rank": 36,
+   "symbol": "TECHM.NS",
+   "name": "Tech Mahindra",
+   "sector": "IT"
+  },
+  {
+   "rank": 37,
+   "symbol": "BAJAJ-AUTO.NS",
+   "name": "Bajaj Auto",
+   "sector": "Auto"
+  },
+  {
+   "rank": 38,
+   "symbol": "SBILIFE.NS",
+   "name": "SBI Life Insurance",
+   "sector": "Insurance"
+  },
+  {
+   "rank": 39,
+   "symbol": "HDFCLIFE.NS",
+   "name": "HDFC Life Insurance",
+   "sector": "Insurance"
+  },
+  {
+   "rank": 40,
+   "symbol": "CIPLA.NS",
+   "name": "Cipla",
+   "sector": "Pharma"
+  },
+  {
+   "rank": 41,
+   "symbol": "DRREDDY.NS",
+   "name": "Dr. Reddy's Laboratories",
+   "sector": "Pharma"
+  },
+  {
+   "rank": 42,
+   "symbol": "EICHERMOT.NS",
+   "name": "Eicher Motors",
+   "sector": "Auto"
+  },
+  {
+   "rank": 43,
+   "symbol": "SHRIRAMFIN.NS",
+   "name": "Shriram Finance",
+   "sector": "Financial Services"
+  },
+  {
+   "rank": 44,
+   "symbol": "TRENT.NS",
+   "name": "Trent",
+   "sector": "Retail"
+  },
+  {
+   "rank": 45,
+   "symbol": "ADANIPOWER.NS",
+   "name": "Adani Power",
+   "sector": "Power"
+  },
+  {
+   "rank": 46,
+   "symbol": "VEDL.NS",
+   "name": "Vedanta",
+   "sector": "Metals"
+  },
+  {
+   "rank": 47,
+   "symbol": "HAL.NS",
+   "name": "Hindustan Aeronautics",
+   "sector": "Defence"
+  },
+  {
+   "rank": 48,
+   "symbol": "DMART.NS",
+   "name": "Avenue Supermarts",
+   "sector": "Retail"
+  },
+  {
+   "rank": 49,
+   "symbol": "DLF.NS",
+   "name": "DLF",
+   "sector": "Real Estate"
+  },
+  {
+   "rank": 50,
+   "symbol": "INDIGO.NS",
+   "name": "InterGlobe Aviation",
+   "sector": "Aviation"
+  },
+  {
+   "rank": 51,
+   "symbol": "IOC.NS",
+   "name": "Indian Oil Corporation",
+   "sector": "Energy"
+  },
+  {
+   "rank": 52,
+   "symbol": "BPCL.NS",
+   "name": "Bharat Petroleum",
+   "sector": "Energy"
+  },
+  {
+   "rank": 53,
+   "symbol": "GAIL.NS",
+   "name": "GAIL (India)",
+   "sector": "Energy"
+  },
+  {
+   "rank": 54,
+   "symbol": "TATAPOWER.NS",
+   "name": "Tata Power",
+   "sector": "Power"
+  },
+  {
+   "rank": 55,
+   "symbol": "HINDZINC.NS",
+   "name": "Hindustan Zinc",
+   "sector": "Metals"
+  },
+  {
+   "rank": 56,
+   "symbol": "PIDILITIND.NS",
+   "name": "Pidilite Industries",
+   "sector": "Chemicals"
+  },
+  {
+   "rank": 57,
+   "symbol": "SIEMENS.NS",
+   "name": "Siemens",
+   "sector": "Capital Goods"
+  },
+  {
+   "rank": 58,
+   "symbol": "ABB.NS",
+   "name": "ABB India",
+   "sector": "Capital Goods"
+  },
+  {
+   "rank": 59,
+   "symbol": "AMBUJACEM.NS",
+   "name": "Ambuja Cements",
+   "sector": "Cement"
+  },
+  {
+   "rank": 60,
+   "symbol": "BANKBARODA.NS",
+   "name": "Bank of Baroda",
+   "sector": "Banking"
+  },
+  {
+   "rank": 61,
+   "symbol": "PNB.NS",
+   "name": "Punjab National Bank",
+   "sector": "Banking"
+  },
+  {
+   "rank": 62,
+   "symbol": "CANBK.NS",
+   "name": "Canara Bank",
+   "sector": "Banking"
+  },
+  {
+   "rank": 63,
+   "symbol": "UNIONBANK.NS",
+   "name": "Union Bank of India",
+   "sector": "Banking"
+  },
+  {
+   "rank": 64,
+   "symbol": "IRFC.NS",
+   "name": "Indian Railway Finance Corporation",
+   "sector": "Financial Services"
+  },
+  {
+   "rank": 65,
+   "symbol": "RECLTD.NS",
+   "name": "REC",
+   "sector": "Financial Services"
+  },
+  {
+   "rank": 66,
+   "symbol": "PFC.NS",
+   "name": "Power Finance Corporation",
+   "sector": "Financial Services"
+  },
+  {
+   "rank": 67,
+   "symbol": "JIOFIN.NS",
+   "name": "Jio Financial Services",
+   "sector": "Financial Services"
+  },
+  {
+   "rank": 68,
+   "symbol": "LODHA.NS",
+   "name": "Macrotech Developers",
+   "sector": "Real Estate"
+  },
+  {
+   "rank": 69,
+   "symbol": "GODREJCP.NS",
+   "name": "Godrej Consumer Products",
+   "sector": "FMCG"
+  },
+  {
+   "rank": 70,
+   "symbol": "DABUR.NS",
+   "name": "Dabur India",
+   "sector": "FMCG"
+  },
+  {
+   "rank": 71,
+   "symbol": "BRITANNIA.NS",
+   "name": "Britannia Industries",
+   "sector": "FMCG"
+  },
+  {
+   "rank": 72,
+   "symbol": "TVSMOTOR.NS",
+   "name": "TVS Motor Company",
+   "sector": "Auto"
+  },
+  {
+   "rank": 73,
+   "symbol": "HEROMOTOCO.NS",
+   "name": "Hero MotoCorp",
+   "sector": "Auto"
+  },
+  {
+   "rank": 74,
+   "symbol": "CHOLAFIN.NS",
+   "name": "Cholamandalam Investment",
+   "sector": "Financial Services"
+  },
+  {
+   "rank": 75,
+   "symbol": "MUTHOOTFIN.NS",
+   "name": "Muthoot Finance",
+   "sector": "Financial Services"
+  },
+  {
+   "rank": 76,
+   "symbol": "BAJAJHLDNG.NS",
+   "name": "Bajaj Holdings and Investment",
+   "sector": "Financial Services"
+  },
+  {
+   "rank": 77,
+   "symbol": "APOLLOHOSP.NS",
+   "name": "Apollo Hospitals",
+   "sector": "Healthcare"
+  },
+  {
+   "rank": 78,
+   "symbol": "DIVISLAB.NS",
+   "name": "Divi's Laboratories",
+   "sector": "Pharma"
+  },
+  {
+   "rank": 79,
+   "symbol": "LUPIN.NS",
+   "name": "Lupin",
+   "sector": "Pharma"
+  },
+  {
+   "rank": 80,
+   "symbol": "TORNTPHARM.NS",
+   "name": "Torrent Pharmaceuticals",
+   "sector": "Pharma"
+  },
+  {
+   "rank": 81,
+   "symbol": "ZYDUSLIFE.NS",
+   "name": "Zydus Lifesciences",
+   "sector": "Pharma"
+  },
+  {
+   "rank": 82,
+   "symbol": "MAXHEALTH.NS",
+   "name": "Max Healthcare Institute",
+   "sector": "Healthcare"
+  },
+  {
+   "rank": 83,
+   "symbol": "HAVELLS.NS",
+   "name": "Havells India",
+   "sector": "Consumer Durables"
+  },
+  {
+   "rank": 84,
+   "symbol": "POLYCAB.NS",
+   "name": "Polycab India",
+   "sector": "Capital Goods"
+  },
+  {
+   "rank": 85,
+   "symbol": "CGPOWER.NS",
+   "name": "CG Power and Industrial Solutions",
+   "sector": "Capital Goods"
+  },
+  {
+   "rank": 86,
+   "symbol": "BOSCHLTD.NS",
+   "name": "Bosch",
+   "sector": "Auto"
+  },
+  {
+   "rank": 87,
+   "symbol": "SRF.NS",
+   "name": "SRF",
+   "sector": "Chemicals"
+  },
+  {
+   "rank": 88,
+   "symbol": "COLPAL.NS",
+   "name": "Colgate-Palmolive India",
+   "sector": "FMCG"
+  },
+  {
+   "rank": 89,
+   "symbol": "MARICO.NS",
+   "name": "Marico",
+   "sector": "FMCG"
+  },
+  {
+   "rank": 90,
+   "symbol": "NAUKRI.NS",
+   "name": "Info Edge (India)",
+   "sector": "Internet"
+  },
+  {
+   "rank": 91,
+   "symbol": "VBL.NS",
+   "name": "Varun Beverages",
+   "sector": "FMCG"
+  },
+  {
+   "rank": 92,
+   "symbol": "ICICIGI.NS",
+   "name": "ICICI Lombard General Insurance",
+   "sector": "Insurance"
+  },
+  {
+   "rank": 93,
+   "symbol": "IDFCFIRSTB.NS",
+   "name": "IDFC First Bank",
+   "sector": "Banking"
+  },
+  {
+   "rank": 94,
+   "symbol": "INDUSINDBK.NS",
+   "name": "IndusInd Bank",
+   "sector": "Banking"
+  },
+  {
+   "rank": 95,
+   "symbol": "AUROPHARMA.NS",
+   "name": "Aurobindo Pharma",
+   "sector": "Pharma"
+  },
+  {
+   "rank": 96,
+   "symbol": "PERSISTENT.NS",
+   "name": "Persistent Systems",
+   "sector": "IT"
+  },
+  {
+   "rank": 97,
+   "symbol": "MAZDOCK.NS",
+   "name": "Mazagon Dock Shipbuilders",
+   "sector": "Defence"
+  },
+  {
+   "rank": 98,
+   "symbol": "BHEL.NS",
+   "name": "Bharat Heavy Electricals",
+   "sector": "Capital Goods"
+  },
+  {
+   "rank": 99,
+   "symbol": "NMDC.NS",
+   "name": "NMDC",
+   "sector": "Mining"
+  },
+  {
+   "rank": 100,
+   "symbol": "SAIL.NS",
+   "name": "Steel Authority of India",
+   "sector": "Metals"
+  }
+ ]
+}

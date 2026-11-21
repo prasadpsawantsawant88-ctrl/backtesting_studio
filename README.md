@@ -76,3 +76,13 @@ Honest limitations:
 ## Strategy library
 
 119 presets in three separate sections: **Indicator strategies** (60: trend following, momentum, mean reversion, breakout, volume, volatility), **Candlestick strategies** (53: reversal, continuation, pattern + indicator filter, percent-based candle rules, intraday) and **Rule templates** (6). Every preset is an editable template, not a recommendation.
+
+
+## Top 100 scan (Top 100 Scan in the sidebar)
+
+For each of the Top 100 Nifty 500 companies, one after another: fresh prices are downloaded once, every preset and saved strategy is checked against the latest completed bar, and only the strategies whose **buy conditions are true today** (ACTIVE for that company) are backtested with the normal engine and settings. Each company x strategy result is saved as an ordinary backtest (open it from the results table), with progress, per-item error handling, resume after an interruption, ranking tables, filters and CSV / Excel export.
+
+- **Companies:** "Refresh from NSE and Yahoo" ranks the live Nifty 500 list by market cap and caches the top 100 for a week. Offline, it falls back to the editable `data/universe_top100.json`. Each run stores the list it used.
+- **Activation** is not a saved on/off switch: it is evaluated fresh at run time from the strategy's buy rules (long entry), so it always reflects today.
+- Runs are sequential (one company, one backtest at a time) and can take hours with all 119 presets. Each backtest keeps its full result but not the interactive native chart, to save disk.
+- A run that is interrupted (app closed) is marked interrupted; open it and press Resume. Finished backtests are never repeated.
