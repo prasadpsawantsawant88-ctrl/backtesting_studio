@@ -19,6 +19,7 @@ const PATHS: Record<string, import("react").ReactElement> = {
   cross: <path d="M6 6l12 12M18 6L6 18" />, lock: <><rect x="5" y="11" width="14" height="9" rx="1.5" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
   star: <path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" />,
   download: <path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 20h14" />,
+  top100: <><rect x="3.5" y="4" width="17" height="4" rx="1" /><rect x="3.5" y="10" width="17" height="4" rx="1" /><rect x="3.5" y="16" width="17" height="4" rx="1" /><path d="M6.5 6h.01M6.5 12h.01M6.5 18h.01" strokeWidth="2" /></>,
 };
 export type IconName = keyof typeof PATHS;
 export function Icon({ name, size = 18, className = '', stroke }: { name: IconName; size?: number; className?: string; stroke?: string }) {
