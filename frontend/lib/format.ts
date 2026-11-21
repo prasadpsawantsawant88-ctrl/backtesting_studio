@@ -37,6 +37,15 @@ export function inrSigned(x: number | null | undefined, dec = 0): string {
 }
 export const intFmt = (x: number | null | undefined) => (ok(x) ? Math.round(x).toLocaleString('en-IN') : NA);
 export const dateOnly = (s?: string | null) => (s ? s.slice(0, 10) : NA);
+/** Top 100 batch: run and row statuses in words. */
+export const RUN_STATUS: Record<string, string> = { queued: 'Queued', running: 'Running', done: 'Finished', stopped: 'Stopped', interrupted: 'Interrupted', failed: 'Failed' };
+export const ROW_STATUS: Record<string, string> = { pending: 'Not run yet', running: 'Running', done: 'Done', failed: 'Failed', skipped: 'Skipped', no_active: 'No Active Strategies', partial: 'Some failed' };
+/** Seconds -> "1:02:03" or "2:03". */
+export function clock(s?: number | null): string {
+  if (!ok(s)) return NA;
+  const t = Math.max(0, Math.round(s)), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
+  return (h ? `${h}:${String(m).padStart(2, '0')}` : `${m}`) + `:${String(sec).padStart(2, '0')}`;
+}
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export function prose(s?: string | null) { if (!s) return NA; const d = new Date(s.slice(0, 10) + 'T00:00:00'); return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`; }
 /** "22 days 00:00:00" -> "22 days"; sub-day durations -> "3h 20m". */

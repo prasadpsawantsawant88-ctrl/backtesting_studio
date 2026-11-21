@@ -110,6 +110,12 @@ def _build_run(run, strat, history, benchmark, s_idx, e_idx, out_dir, eval_mode,
     }
 
 
+def fetch_range(start, end, interval):
+    """The dates a backtest downloads. Extra history before `start` is used only to warm up indicators;
+    it is never part of the reported results. `end` is inclusive."""
+    return warmup_start(start, interval), (pd.Timestamp(end) + timedelta(days=1)).date().isoformat() if end else None
+
+
 def _prepare(req, progress, force_single=False):
     v = validate_strategy(req["strategy"], benchmark_available=bool(req["strategy"].get("benchmark")))
     if not v["valid"]:
@@ -128,9 +134,7 @@ def _prepare(req, progress, force_single=False):
         raise BacktestError("End date must be after the start date.")
 
     progress(5, "Loading price history")
-    # Extra history before `start` is used only to warm up indicators; it is never part of the reported results.
-    fetch_start = warmup_start(start, interval)
-    fetch_end = (pd.Timestamp(end) + timedelta(days=1)).date().isoformat() if end else None
+    fetch_start, fetch_end = fetch_range(start, end, interval)
     try:
         raw, meta = load_history(strat["instrument"], fetch_start, fetch_end, interval, provider,
                                  data_cfg.get("adjusted", True), data_cfg.get("refresh", False))

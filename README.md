@@ -76,3 +76,14 @@ Honest limitations:
 ## Strategy library
 
 119 presets in three separate sections: **Indicator strategies** (60: trend following, momentum, mean reversion, breakout, volume, volatility), **Candlestick strategies** (53: reversal, continuation, pattern + indicator filter, percent-based candle rules, intraday) and **Rule templates** (6). Every preset is an editable template, not a recommendation.
+
+## Top 100 batch (Nifty 100 x each company's active strategies)
+
+Sidebar > **Top 100 Batch**. Backtests every company in NSE's **Nifty 100** (the 100 largest Nifty 500 companies by free-float market cap) with only the preset strategies switched ON for that company.
+
+- **Company list:** `data/universes/nifty100.csv` is NSE's own constituent file, unchanged. The app re-reads it whenever it changes; **Refresh list from NSE** downloads the current file (NSE rebalances in March and September) and keeps the old one if the download looks wrong.
+- **Switches:** tick strategies per company (they start OFF), or use **Apply these to all 100 companies**. They are stored in the `company_strategies` table. A run only reads them, and a company with nothing ON is recorded as *No Active Strategies*.
+- **Running:** one company and one strategy at a time, through the same `execute_backtest()` as a single backtest. Each strategy keeps its preset rules; the run's period, capital, sizing, costs and benchmark are shared, as in a multi-strategy batch. Prices are loaded once per company, and the other strategies reuse the cached copy. Every company x strategy is saved as an ordinary backtest (it opens in Backtest Results) and as a row in `universe_run_items`.
+- **Failures and resume:** a failed strategy or company (for example no price data) is recorded with its reason and the run carries on. **Stop**, a crash or an app restart leaves the unfinished rows pending; **Resume** runs only those, and **Retry failed** re-runs the failed ones.
+- **Results:** live progress (companies done, current company and strategy, %, elapsed), the best strategy across companies, best combinations, rankings by CAGR / Sharpe / profit factor / max drawdown, a per-strategy comparison, filters, and CSV / Excel downloads that follow the filters.
+- Run large batches on a machine that stays awake. On a host that sleeps or wipes its disk on restart, a run cannot resume.

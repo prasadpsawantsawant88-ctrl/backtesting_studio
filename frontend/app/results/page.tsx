@@ -8,7 +8,7 @@ import { api } from '@/lib/api';
 import type { Result } from '@/lib/types';
 
 function Inner() {
-  const params = useSearchParams(); const id = params.get('id'); const batch = params.get('batch');
+  const params = useSearchParams(); const id = params.get('id'); const batch = params.get('batch'); const top100 = params.get('top100');
   const [res, setRes] = useState<Result | null>(null); const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     setRes(null); setErr(null);
@@ -25,6 +25,7 @@ function Inner() {
   if (!res) return <div className="grid gap-3"><Skeleton h={49} /><Skeleton h={320} /></div>;
   return <div className="grid gap-3">
     {batch && <div><Link className="text-primary underline" href={`/batch/?id=${batch}`}>← Back to batch results</Link></div>}
+    {top100 && <div><Link className="text-primary underline" href={`/universe/run/?id=${top100}`}>← Back to the Top 100 batch</Link></div>}
     <ResultsView result={res} />
   </div>;
 }

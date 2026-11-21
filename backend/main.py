@@ -11,7 +11,7 @@ from fastapi import Body, FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import batch_report_service, signal_service, database, export_service, job_manager, report_service
+from . import batch_report_service, signal_service, database, export_service, job_manager, report_service, universe_batch, universe_service
 from .data_provider import INTERVALS, PROVIDERS, DataError, load_history, warmup_start
 from .data_validation import data_quality_report
 from .indicators import catalog_for_api
@@ -273,6 +273,102 @@ def batch_report(bid: str, format: str = "pdf", window: str | None = None):
     except KeyError as exc:
         raise HTTPException(422, str(exc.args[0]))
     raise HTTPException(422, "format must be pdf or xlsx.")
+
+
+# ---------------- Top 100 batch: Nifty 100 companies x each company's active strategies ----------------
+@app.get("/api/universe")
+def universe():
+    """The Top 100 companies and which preset strategies are switched ON for each (default OFF)."""
+    try:
+        return universe_batch.universe_payload()
+    except (FileNotFoundError, ValueError) as exc:
+        raise HTTPException(404, str(exc))
+
+
+@app.put("/api/universe/activation")
+def universe_activation(body: dict = Body(...)):
+    """Switch strategies ON/OFF: {symbols: [..] | "all", presets: [..], active: bool, exclusive: bool}."""
+    try:
+        return universe_batch.set_activation(body)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+
+
+@app.post("/api/universe/refresh")
+def universe_refresh():
+    """Download NSE's current Nifty 100 list and replace the stored one (only if it is valid)."""
+    try:
+        return universe_service.refresh()
+    except ValueError as exc:
+        raise HTTPException(502, str(exc))
+
+
+@app.post("/api/universe/runs")
+def universe_run_start(body: dict = Body(...)):
+    try:
+        return {"id": universe_batch.start(body)}
+    except (ValueError, KeyError) as exc:
+        raise HTTPException(422, str(exc.args[0] if exc.args else exc))
+    except RuntimeError as exc:
+        raise HTTPException(429, str(exc))
+
+
+@app.get("/api/universe/runs")
+def universe_runs():
+    return universe_batch.list_runs()
+
+
+@app.get("/api/universe/runs/{rid}")
+def universe_run_status(rid: str):
+    s = universe_batch.status(rid)
+    if not s:
+        raise HTTPException(404, "Run not found (runs on synthetic demo data are not kept after a restart).")
+    return s
+
+
+@app.post("/api/universe/runs/{rid}/stop")
+def universe_run_stop(rid: str):
+    return {"stop_requested": universe_batch.stop(rid)}
+
+
+@app.post("/api/universe/runs/{rid}/resume")
+def universe_run_resume(rid: str, retry_failed: bool = False):
+    try:
+        return {"pending": universe_batch.resume(rid, retry_failed)}
+    except KeyError as exc:
+        raise HTTPException(404, str(exc.args[0]))
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(429, str(exc))
+
+
+def _universe_filters(company, strategy, status, min_cagr, min_sharpe, min_win_rate, max_drawdown):
+    return {"company": company, "strategy": strategy, "status": status, "min_cagr": min_cagr, "min_sharpe": min_sharpe, "min_win_rate": min_win_rate, "max_drawdown": max_drawdown}
+
+
+@app.get("/api/universe/runs/{rid}/results")
+def universe_run_results(rid: str, window: str | None = None, company: str = "", strategy: str = "", status: str = "", min_cagr: str = "",
+                         min_sharpe: str = "", min_win_rate: str = "", max_drawdown: str = ""):
+    """Consolidated results: totals for the whole run, plus rows, rankings and strategy comparison after the filters."""
+    try:
+        return universe_batch.summary(rid, window, _universe_filters(company, strategy, status, min_cagr, min_sharpe, min_win_rate, max_drawdown))
+    except KeyError as exc:
+        raise HTTPException(404, str(exc.args[0]))
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+
+
+@app.get("/api/universe/runs/{rid}/export")
+def universe_run_export(rid: str, format: str = "csv", window: str | None = None, company: str = "", strategy: str = "", status: str = "", min_cagr: str = "",
+                        min_sharpe: str = "", min_win_rate: str = "", max_drawdown: str = ""):
+    try:
+        body, media, name = universe_batch.export(rid, format, window, _universe_filters(company, strategy, status, min_cagr, min_sharpe, min_win_rate, max_drawdown))
+    except KeyError as exc:
+        raise HTTPException(404, str(exc.args[0]))
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+    return Response(body, media_type=media, headers=_cd(name))
 
 
 @app.get("/api/backtests")
