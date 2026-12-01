@@ -155,3 +155,25 @@ def test_resume_after_interruption_repeats_only_unfinished_work(client, universe
     by = {c["symbol"]: c for c in r2["companies"]}
     assert by["AAA.NS"]["strategies"][0]["id"] == done_ids["AAA.NS"]            # finished work was not repeated
     assert by["CCC.NS"]["status"] == "done" and by["CCC.NS"]["strategies"][0]["id"]
+
+
+def test_an_older_universe_runs_table_in_the_user_database_does_not_collide(tmp_path, monkeypatch, universe):
+    """A database that already has a differently shaped 'universe_runs' table (from an earlier version) must still work."""
+    import sqlite3
+    from fastapi.testclient import TestClient
+    from backend import job_manager
+    path = tmp_path / "old.db"
+    monkeypatch.setattr(database, "DB_PATH", path)
+    monkeypatch.setattr(job_manager, "OUTPUT_ROOT", tmp_path / "out")
+    con = sqlite3.connect(path)
+    con.execute("CREATE TABLE universe_runs (id TEXT PRIMARY KEY, started_at TEXT, state TEXT)")
+    con.execute("INSERT INTO universe_runs VALUES ('old1', 'x', 'done')")
+    con.commit(); con.close()
+    database.init_db()
+    from backend.main import app
+    c = TestClient(app)
+    assert c.get("/api/universe/runs").status_code == 200
+    database.save_strategy("Always buys", ALWAYS)
+    rid = c.post("/api/universe/runs", json=body(max_companies=1)).json()["id"]
+    assert wait(rid)["status"] == "done"
+    assert sqlite3.connect(path).execute("SELECT COUNT(*) FROM universe_runs").fetchone()[0] == 1        # the old table was left alone
