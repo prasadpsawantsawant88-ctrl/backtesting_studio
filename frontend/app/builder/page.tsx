@@ -1,4 +1,5 @@
 'use client';
+import { StartUsing } from '@/components/monitor';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { Banner, Button, Card, Field, Input, Section, Select, Skeleton, SyntheticRibbon, Tabs } from '@/components/ui';
@@ -95,6 +96,7 @@ export default function Builder() {
           <div className="flex flex-wrap gap-2">
             <Button variant="primary" disabled={!check?.valid} why="Fix the problems listed above first." onClick={save}>Save strategy</Button>
             <Link href="/new/"><Button disabled={!check?.valid} why="Fix the problems listed above first.">Use in new backtest</Button></Link>
+            {check?.valid && <StartUsing source={{ from: 'builder', instrument: strategy.instrument || undefined }} label="Start using" />}
             <Button variant="ghost" onClick={() => setShowJson(v => !v)} aria-pressed={showJson}>{showJson ? 'Hide JSON' : 'View JSON'}</Button>
           </div>
           {showJson && <pre className="font-mono text-code bg-canvas border border-line p-3 overflow-auto max-h-[420px]">{JSON.stringify(strategy, null, 2)}</pre>}

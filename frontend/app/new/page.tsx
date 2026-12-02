@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { WorkflowBar } from '@/components/WorkflowBar';
 import { Banner, Button, Card, Chip, Field, Input, ProgressBar, Section, Select, Skeleton, SyntheticRibbon, Tabs } from '@/components/ui';
 import { DataQualityPanel } from '@/components/DataQuality';
 import { api } from '@/lib/api';
@@ -105,6 +106,14 @@ export default function Wizard() {
   const stepDone = [instrumentKnown, multi ? picked.length > 0 : !!strategy.entry_rules?.conditions?.length, strategy.initial_capital > 0, !!data.start && !!data.end, false];
   const cur = STEPS[step][0];
   const validRange = data.start && data.end && data.end > data.start;
+  // Next / Run are disabled until the step is complete, and the bar says why
+  const stepBlock: (string | null)[] = [
+    instrumentKnown ? null : 'Choose an asset to continue.',
+    (multi ? picked.length > 0 : !!strategy.entry_rules?.conditions?.length) ? null : multi ? 'Pick at least one strategy to continue.' : 'The strategy needs at least one entry condition.',
+    strategy.initial_capital > 0 ? null : 'Starting capital must be more than zero.',
+    validRange ? null : 'The end date must be after the start date.',
+  ];
+  const runBlock = !instrumentKnown ? 'Choose an asset first (step 1).' : !validRange ? 'Fix the dates first (step 4).' : multi && picked.length === 0 ? 'Pick at least one strategy (step 2).' : !confirmed ? 'Tick the confirmation above to run.' : null;
 
   return (
     <Card>
@@ -205,14 +214,14 @@ export default function Wizard() {
           {runError && <Banner kind="error" title="The backtest did not finish">{runError}</Banner>}
           {job && running && <div role="status" aria-live="polite" className="grid gap-2"><ProgressBar value={job.progress} /><div className="flex items-center gap-3 text-base13 text-body"><span>{job.message}</span><span className="text-muted num">{elapsed}s</span><span className="flex-1" />
             <Button variant="danger" onClick={() => api(multi ? `/api/batches/${job.id}/cancel` : `/api/backtests/${job.id}/cancel`, { method: 'POST' })}>Cancel</Button></div></div>}
-          <div><Button variant="primary" form disabled={!confirmed || running || !instrumentKnown || !validRange || (multi && picked.length === 0)} why={!instrumentKnown ? 'Choose an asset first.' : !validRange ? 'Fix the dates first.' : 'Tick the confirmation to continue.'} onClick={run}>{running ? 'Running…' : multi ? `Run ${picked.length} backtests` : 'Run backtest'}</Button></div>
         </>}
-
-        <div className="flex gap-2 pt-2 border-t border-line">
-          <Button disabled={step === 0 || running} onClick={() => setStep(s => s - 1)}>Back</Button>
-          {step < STEPS.length - 1 && <Button variant="primary" disabled={(step === 0 && !instrumentKnown) } why="Choose an asset first." onClick={() => setStep(s => s + 1)}>Next</Button>}
-        </div>
       </div>
+      <WorkflowBar step={step} total={STEPS.length} label={STEPS[step][1]} onPrev={() => setStep(s => s - 1)} prevDisabled={step === 0 || running}
+        status="Your choices are kept while you move between steps and pages." blocked={step < STEPS.length - 1 ? stepBlock[step] : runBlock}>
+        {step < STEPS.length - 1
+          ? <Button variant="primary" disabled={!!stepBlock[step]} why={stepBlock[step] ?? undefined} onClick={() => setStep(s => s + 1)}>Next: {STEPS[step + 1][1]}</Button>
+          : <Button variant="primary" disabled={!!runBlock || running} why={runBlock ?? undefined} onClick={run}>{running ? 'Running…' : multi ? `Run ${picked.length} backtests` : 'Run backtest'}</Button>}
+      </WorkflowBar>
     </Card>
   );
 }

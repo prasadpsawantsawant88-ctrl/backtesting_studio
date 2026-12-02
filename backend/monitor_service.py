@@ -130,7 +130,8 @@ def _validated(strat, instrument=None, timeframe=None, benchmark="__keep__", cos
 
 def index():
     """Active and closed monitors in brief, so other pages can say 'already monitored'."""
-    return [{"id": m["id"], "instrument": m["instrument"], "name": m["name"], "preset": (m["source"] or {}).get("preset") or (m["config"] or {}).get("preset"),
+    return [{"id": m["id"], "instrument": m["instrument"], "name": m["name"], "strategy": (m["config"] or {}).get("strategy_name") or m["name"],
+             "preset": (m["source"] or {}).get("preset") or (m["config"] or {}).get("preset"),
              "strategy_hash": m["strategy_hash"], "kind": m["kind"], "status": m["status"], "signal": m["last_signal"]} for m in database.monitor_list(("active",))]
 
 
@@ -139,6 +140,10 @@ def prefill(params):
     src = {k: v for k, v in params.items() if v not in (None, "")}
     strat, info = resolve_source(src)
     instrument = (params.get("instrument") or strat.get("instrument") or "").strip()
+    try:                       # fill in the schema defaults (costs, sizing) the way a run would
+        strat = {**_validated(strat, instrument or "PREVIEW.NS")[0], "instrument": instrument or strat.get("instrument", "")}
+    except ValueError:
+        pass
     risk = strat.get("risk") or {}
     provider = (info.get("data") or {}).get("provider") or "yfinance"
     out = {"strategy": strat, "source": info, "name": strat.get("name"), "provider": provider, "instrument": instrument, "exchange": market_calendar.exchange_for(instrument),
@@ -228,7 +233,7 @@ def create(body):
             quantity = float(int(invested // entry_price))
     cfg = _levels_config(body, direction, entry_price, {"caution_pct": preferences()["caution_pct"]})
     cfg.update(notes=(body.get("notes") or "")[:4000], provider=body.get("provider") or "yfinance", adjusted=bool(body.get("adjusted", True)),
-               preset=strat.get("preset"), description=description)
+               preset=strat.get("preset"), strategy_name=strat.get("name"), description=description)
     if cfg["provider"] not in ("yfinance", "csv", "synthetic_demo"):
         raise ValueError("Unknown data provider.")
     h = strategy_hash(strat)

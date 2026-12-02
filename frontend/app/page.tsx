@@ -8,8 +8,8 @@ import { dateOnly } from '@/lib/format';
 
 export default function Dashboard() {
   const { ready, strategy } = useApp();
-  const [runs, setRuns] = useState<any[] | null>(null); const [watch, setWatch] = useState<string[]>([]);
-  useEffect(() => { api('/api/backtests').then(setRuns).catch(() => setRuns([])); api('/api/watchlist').then(setWatch).catch(() => {}); }, []);
+  const [runs, setRuns] = useState<any[] | null>(null); const [watch, setWatch] = useState<string[]>([]); const [mon, setMon] = useState<any>(null);
+  useEffect(() => { api('/api/backtests').then(setRuns).catch(() => setRuns([])); api('/api/watchlist').then(setWatch).catch(() => {}); api('/api/monitors/summary').then(setMon).catch(() => {}); }, []);
   return (
     <Card>
       <Split
@@ -22,6 +22,12 @@ export default function Dashboard() {
                 {r.status === 'done' && <Link className="text-primary underline text-base13" href={`/results/?id=${r.id}`}>Open</Link>}</li>))}</ul>}
         </>}
         right={<>
+          <Section title="Strategies you are following" right={<Link href="/monitor/" className="text-base13 text-primary underline">Currently using</Link>} />
+          {mon == null ? <Skeleton h={60} /> : mon.active === 0
+            ? <p className="text-base13 text-body mb-6">None yet. Use “Start using strategy” on a backtest result, a library strategy or the Top 100 scan to follow it on the latest prices.</p>
+            : <Link href="/monitor/" className="grid grid-cols-4 gap-2 mb-6 border border-line rounded-pill p-3 hover:border-tab-line text-center">
+                {[['Active', mon.active, ''], ['EXIT', mon.exit, mon.exit ? 'text-loss' : ''], ['ENTRY', mon.entry, mon.entry ? 'text-primary' : ''], ['Unread alerts', mon.unread_notifications, '']].map(([l, v, c]) =>
+                  <div key={l as string}><div className={`text-[22px] num ${c}`}>{v as number}</div><div className="text-chip text-muted">{l as string}</div></div>)}</Link>}
           <Section title="Start" />
           <div className="grid gap-2">
             <Link href="/new/" className="border border-line rounded-pill p-3 hover:border-tab-line"><strong>New backtest</strong><div className="text-muted text-base13">Choose an asset, a strategy and a period, then run a historical simulation.</div></Link>

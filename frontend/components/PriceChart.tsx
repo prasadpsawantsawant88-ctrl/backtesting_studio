@@ -17,6 +17,8 @@ export interface PriceRun {
   explain?: Record<string, { entry: Reason; exit: Reason }>;
   overlays?: { name: string; label: string; y: (number | null)[]; marker?: string }[];
   panels?: { title: string; levels: number[]; series: { name: string; label: string; y: (number | null)[] }[] }[];
+  /** Horizontal price levels drawn across the chart (stop-loss, target, trailing stop). */
+  levels?: { label: string; y: number; kind?: 'gain' | 'loss' | 'muted' }[];
 }
 export interface Reason { summary: string; signal_date: string | null; fill_date: string; fill_price: number; logic: string | null; kind?: string; items: { text: string; values: string; met: boolean; worked?: { text: string; ok: boolean | null }[] }[] }
 const wrap = (txt: string, n = 62) => txt.replace(new RegExp(`(.{1,${n}})(\\s+|$)`, 'g'), '$1<br>').replace(/<br>$/, '');
@@ -149,6 +151,11 @@ export function PriceChart({ run, height = 420, source }: { run: PriceRun; heigh
       pn.series.forEach((s, j) => traces.push({ ...lineTrace(x, s.y, palette[(i + j + 1) % palette.length], { width: 1.3, name: s.label, hover: `${s.label} %{y:,.2f}` }), yaxis: ya }));
       pn.levels.forEach(lv => shapes.push({ type: 'line', xref: 'paper', x0: 0, x1: 1, yref: ya.replace('y', 'y'), y0: lv, y1: lv, line: { color: t.muted, width: 1, dash: 'dot' } }));
       lay[ya.replace('y', 'yaxis')].title = { text: pn.title, font: { size: 9 } };
+    });
+    (run.levels ?? []).forEach(lv => {
+      const color = lv.kind === 'gain' ? t.gain : lv.kind === 'loss' ? t.loss : t.muted;
+      shapes.push({ type: 'line', xref: 'paper', x0: 0, x1: 1, yref: 'y', y0: lv.y, y1: lv.y, line: { color, width: 1.2, dash: 'dash' } });
+      (lay.annotations = lay.annotations ?? []).push({ xref: 'paper', x: 1, xanchor: 'right', yref: 'y', y: lv.y, yanchor: 'bottom', text: lv.label, showarrow: false, font: { size: 10, color } });
     });
     lay.shapes = shapes;
 

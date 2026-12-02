@@ -6,6 +6,7 @@ import { DataTable } from '@/components/DataTable';
 import { api } from '@/lib/api';
 import { useApp } from '@/lib/state';
 import { dateOnly } from '@/lib/format';
+import { StartUsing } from '@/components/monitor';
 
 export default function Saved() {
   const { toast } = useApp(); const [rows, setRows] = useState<any[] | null>(null);
@@ -26,7 +27,7 @@ export default function Saved() {
         <DataTable caption="Saved backtests" rows={rows} initialSort={{ key: 'created_at', desc: true }} rowKey={r => r.id}
           cols={[{ key: 'name', label: 'Strategy' }, { key: 'instrument', label: 'Instrument' }, { key: 'created_at', label: 'Created', render: r => dateOnly(r.created_at) },
             { key: 'status', label: 'Status', render: r => <Chip>{r.status}</Chip> },
-            { key: 'id', label: '', render: r => <span className="flex gap-2">{r.status === 'done' && <Link className="text-primary underline" href={`/results/?id=${r.id}`}>Open</Link>}<button className="text-loss underline" onClick={() => del(r.id)}>Delete</button></span> }]} />}
+            { key: 'id', label: '', render: r => <span className="flex gap-2">{r.status === 'done' && <Link className="text-primary underline" href={`/results/?id=${r.id}`}>Open</Link>}{r.status === 'done' && <StartUsing source={{ backtest: r.id }} label="Start using" small />}<button className="text-loss underline" onClick={() => del(r.id)}>Delete</button></span> }]} />}
     </div></Card>
   );
 }

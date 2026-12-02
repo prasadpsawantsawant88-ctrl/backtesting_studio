@@ -86,3 +86,36 @@ For each of the Top 100 Nifty 500 companies, one after another: fresh prices are
 - **Activation** is not a saved on/off switch: it is evaluated fresh at run time from the strategy's buy rules (long entry), so it always reflects today.
 - Runs are sequential (one company, one backtest at a time) and can take hours with all 119 presets. Each backtest keeps its full result but not the interactive native chart, to save disk.
 - A run that is interrupted (app closed) is marked interrupted; open it and press Resume. Finished backtests are never repeated.
+
+## Navigation
+
+The sidebar is grouped and collapsible: **Overview** (Dashboard), **Backtesting** (New Backtest, Strategy Library, Strategy Builder, Backtest Results, Saved Research, Strategy Comparison), **Market Research** (Top 100 Scan), **Strategy Monitoring** (Currently Using, Strategy Watchlist, Signal History, Notifications, Archive & Journal) and **Settings** (Preferences & Data, Help, Account).
+The group of the current page always stays open, other groups remember whether you collapsed them, the rail mode shows icons with tooltips, and on small screens the sidebar becomes a drawer. Badges show actionable signals (EXIT and ENTRY) and unread alerts. Every page has a breadcrumb and a one-line description. The New Backtest wizard and the "Start using strategy" form keep Previous, the step and Next / Run in a sticky bar at the bottom, and say why Next is disabled.
+
+## Currently Using Strategies (strategy monitoring)
+
+Follow a strategy you actually use, after backtesting it. **Research and monitoring only: the app never connects to a broker or places an order.**
+
+**Start using a strategy** from a backtest result, a saved backtest, the strategy library (preset or saved strategy), the strategy builder, a batch's today's signals, or the Top 100 scan results. The form fills in everything it already knows (rules, parameters, stops, bar size, costs, the latest price) and asks only for what happened in the market: a **real position**, a **paper trade**, or **watch only** (no position, alert me on an entry signal), the entry date and price, the quantity or amount, and optional stop-loss, target, trailing stop, holding limit, warning band and notes.
+The exact strategy is copied and frozen with a version hash, so editing the original later never changes a monitored position.
+
+**How the signal is computed** (`backend/monitor_engine.py`): deterministically, from the strategy's own rules and the prices, with the same compiled rules as the backtest (`strategy_compiler`) and the backtest engine's exit mechanics, replayed bar by bar from your actual entry:
+- stop-loss and target against each later bar's high / low (a gap through the level fills at the open; stop first if both are touched in one bar);
+- the trailing stop follows the best high (low for shorts) of completed bars since entry and never loosens;
+- exit rules on each completed bar's close, with the entry price and bars held, filling at the next open; AND / OR / NOT groups are kept exactly, and crossovers compare the previous and the current bar;
+- the maximum holding period closes at the next open.
+`tests/test_monitor.py` checks that, for the engine's own trades, the monitor finds the same exit reason, bar and price.
+
+Statuses: **HOLD** (no exit condition met), **EXIT** (the strategy's exit logic is met), **CAUTION** (price inside your warning band around the stop or target; not an exit), **ENTRY SIGNAL** / **WAIT** (watch only), **DATA UNAVAILABLE** (missing, stale or too-short data; never shown as HOLD or EXIT) and **CLOSED**.
+Only completed bars give a confirmed signal. A bar that is still forming (market open, or today's daily bar before 16:00 IST) gives a provisional signal only. On the entry day itself the stop and target are not checked against that day's high / low, because the order of prices within the day is unknown.
+
+**Market data and refresh** (`backend/monitor_data.py`, `backend/market_calendar.py`): Yahoo Finance prices, delayed during the session and final after the close, never labelled live. One cached file per stock and bar size; each refresh downloads only the newest bars (about a week of overlap), once per stock even when several strategies use it, and downloads the whole history again if a dividend or split changed the adjusted prices. Calls are spaced and retried; when a download fails, cached prices are used and the data freshness decides whether a signal can be shown. NSE / BSE hours (09:15 to 15:30 IST), weekends and the trading holidays in `data/market_holidays.json` (2026 loaded; add 2027 when NSE publishes it) decide whether data is fresh, one session behind, or stale.
+Refresh happens when you press Refresh, automatically while the Currently Using page is open (during market hours, at the interval in Preferences, plus once after the close), and, if switched on in Preferences, in the background while the server process runs. Nothing runs while the server is stopped or asleep.
+
+**Positions, exits and the journal:** add to a position or record a partial exit; "Close position" records your exit (date, price, quantity, reason, costs, whether you followed the signal). A closed position moves to **Archive & Journal**, which compares your exit date, price and return with the strategy's own first exit after your entry. Watched strategies can be archived and restored.
+
+**Alerts:** an in-app notification centre (bell in the header) for confirmed exits, stop-loss and target hits, entry signals, the warning band and unavailable data, each event alerted once. `backend/notifications.py` delivers through a list of channels; an email or Telegram channel is one more class there, with its settings read from environment variables.
+
+**Database:** new tables `monitors`, `monitor_signals`, `monitor_transactions`, `notifications` and `preferences`, created automatically at start-up with `CREATE TABLE IF NOT EXISTS`. Existing data is not touched and no migration step is needed. No environment variables or keys are required.
+
+**Known limitations:** prices are delayed (Yahoo), so intraday monitoring is approximate; holidays are known for 2026 only; partial fills, taxes beyond the cost you enter, and corporate actions on your own holding (for example a split changing your quantity) are not modelled; there is one user and no login, as in the rest of the app.
