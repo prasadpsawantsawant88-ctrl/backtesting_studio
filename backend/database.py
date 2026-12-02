@@ -25,6 +25,23 @@ def init_db():
         CREATE TABLE IF NOT EXISTS batches (id TEXT PRIMARY KEY, created_at TEXT, summary_json TEXT);
         CREATE TABLE IF NOT EXISTS top100_runs (id TEXT PRIMARY KEY, created_at TEXT, updated_at TEXT, status TEXT, summary_json TEXT);
         CREATE TABLE IF NOT EXISTS watchlist (symbol TEXT PRIMARY KEY, added_at TEXT);
+        -- Currently Using Strategies: monitored strategies, their frozen strategy snapshot, signal history, trades and alerts
+        CREATE TABLE IF NOT EXISTS monitors (
+            id TEXT PRIMARY KEY, created_at TEXT, updated_at TEXT, name TEXT, instrument TEXT, exchange TEXT,
+            kind TEXT, direction TEXT, status TEXT, entry_date TEXT, entry_price REAL, quantity REAL,
+            config_json TEXT, strategy_json TEXT, strategy_hash TEXT, source_json TEXT, entry_snapshot_json TEXT,
+            last_eval_json TEXT, last_eval_at TEXT, last_signal TEXT, last_confirmed INTEGER, closed_json TEXT);
+        CREATE INDEX IF NOT EXISTS monitors_status ON monitors(status);
+        CREATE TABLE IF NOT EXISTS monitor_signals (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, monitor_id TEXT NOT NULL REFERENCES monitors(id), created_at TEXT, bar_time TEXT,
+            signal TEXT, confirmed INTEGER, price REAL, headline TEXT, detail_json TEXT, UNIQUE(monitor_id, bar_time, signal, confirmed));
+        CREATE TABLE IF NOT EXISTS monitor_transactions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, monitor_id TEXT NOT NULL REFERENCES monitors(id), created_at TEXT, kind TEXT,
+            date TEXT, price REAL, quantity REAL, costs REAL, reason TEXT, followed_signal INTEGER, notes TEXT);
+        CREATE TABLE IF NOT EXISTS notifications (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT, monitor_id TEXT, kind TEXT, title TEXT, body TEXT,
+            price REAL, bar_time TEXT, read INTEGER DEFAULT 0, dedupe_key TEXT UNIQUE);
+        CREATE TABLE IF NOT EXISTS preferences (key TEXT PRIMARY KEY, value_json TEXT, updated_at TEXT);
         """)
         cols = [r["name"] for r in c.execute("PRAGMA table_info(backtests)")]
         if "synthetic" not in cols:
@@ -154,3 +171,132 @@ def watchlist_set(symbol, add=True):
             c.execute("INSERT OR IGNORE INTO watchlist VALUES (?,?)", (symbol, now()))
         else:
             c.execute("DELETE FROM watchlist WHERE symbol=?", (symbol,))
+
+
+# ---------------- Currently Using Strategies ----------------
+_MONITOR_JSON = ("config", "strategy", "source", "entry_snapshot", "last_eval", "closed")
+_MONITOR_COLS = {"updated_at", "name", "exchange", "kind", "direction", "status", "entry_date", "entry_price", "quantity", "config_json", "strategy_json",
+                 "strategy_hash", "source_json", "entry_snapshot_json", "last_eval_json", "last_eval_at", "last_signal", "last_confirmed", "closed_json"}
+
+
+def _monitor_row(r, full=True):
+    d = dict(r)
+    for k in _MONITOR_JSON:
+        raw = d.pop(f"{k}_json", None)
+        if full or k in ("config", "source", "closed"):
+            d[k] = json.loads(raw) if raw else None
+    d["last_confirmed"] = bool(d.get("last_confirmed")) if d.get("last_confirmed") is not None else None
+    return d
+
+
+def monitor_create(m):
+    with _lock, _conn() as c:
+        c.execute("""INSERT INTO monitors (id, created_at, updated_at, name, instrument, exchange, kind, direction, status, entry_date, entry_price, quantity,
+                     config_json, strategy_json, strategy_hash, source_json, entry_snapshot_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                  (m["id"], now(), now(), m["name"], m["instrument"], m["exchange"], m["kind"], m["direction"], "active", m.get("entry_date"), m.get("entry_price"),
+                   m.get("quantity"), json.dumps(m["config"]), json.dumps(m["strategy"]), m["strategy_hash"], json.dumps(m["source"]), json.dumps(m.get("entry_snapshot"))))
+
+
+def monitor_get(mid):
+    with _lock, _conn() as c:
+        r = c.execute("SELECT * FROM monitors WHERE id=?", (mid,)).fetchone()
+    return _monitor_row(r) if r else None
+
+
+def monitor_list(statuses=None, full=False):
+    q, args = "SELECT * FROM monitors", []
+    if statuses:
+        q += f" WHERE status IN ({','.join('?' * len(statuses))})"
+        args = list(statuses)
+    with _lock, _conn() as c:
+        rows = c.execute(q + " ORDER BY created_at DESC", args).fetchall()
+    return [_monitor_row(r, full) for r in rows]
+
+
+def monitor_update(mid, **fields):
+    for k in _MONITOR_JSON:
+        if k in fields:
+            fields[f"{k}_json"] = json.dumps(fields.pop(k))
+    bad = set(fields) - _MONITOR_COLS
+    if bad:
+        raise ValueError(f"Unknown monitor field(s) {sorted(bad)}.")
+    fields["updated_at"] = now()
+    with _lock, _conn() as c:
+        c.execute(f"UPDATE monitors SET {', '.join(f'{k}=?' for k in fields)} WHERE id=?", (*fields.values(), mid))
+
+
+def monitor_signal_add(mid, bar_time, signal, confirmed, price, headline, detail):
+    """One row per monitor, bar and signal: re-evaluating the same bar adds nothing. Returns True if the row is new."""
+    with _lock, _conn() as c:
+        cur = c.execute("INSERT OR IGNORE INTO monitor_signals (monitor_id, created_at, bar_time, signal, confirmed, price, headline, detail_json) VALUES (?,?,?,?,?,?,?,?)",
+                        (mid, now(), bar_time, signal, 1 if confirmed else 0, price, headline, json.dumps(detail)))
+        return cur.rowcount > 0
+
+
+def monitor_signals(mid=None, limit=500):
+    q, args = "SELECT s.*, m.name, m.instrument FROM monitor_signals s JOIN monitors m ON m.id = s.monitor_id", []
+    if mid:
+        q, args = q + " WHERE s.monitor_id=?", [mid]
+    with _lock, _conn() as c:
+        rows = c.execute(q + " ORDER BY s.bar_time DESC, s.id DESC LIMIT ?", (*args, limit)).fetchall()
+    out = []
+    for r in rows:
+        d = dict(r)
+        d["detail"] = json.loads(d.pop("detail_json")) if d["detail_json"] else None
+        d["confirmed"] = bool(d["confirmed"])
+        out.append(d)
+    return out
+
+
+def monitor_tx_add(mid, kind, date, price, quantity, costs=0.0, reason=None, followed_signal=None, notes=None):
+    with _lock, _conn() as c:
+        c.execute("INSERT INTO monitor_transactions (monitor_id, created_at, kind, date, price, quantity, costs, reason, followed_signal, notes) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                  (mid, now(), kind, date, price, quantity, costs or 0.0, reason, None if followed_signal is None else int(bool(followed_signal)), notes))
+
+
+def monitor_txs(mid):
+    with _lock, _conn() as c:
+        rows = [dict(r) for r in c.execute("SELECT * FROM monitor_transactions WHERE monitor_id=? ORDER BY date, id", (mid,))]
+    for r in rows:
+        r["followed_signal"] = None if r["followed_signal"] is None else bool(r["followed_signal"])
+    return rows
+
+
+def notification_add(monitor_id, kind, title, body, price, bar_time, dedupe_key):
+    """Returns the new id, or None when this exact event was already notified."""
+    with _lock, _conn() as c:
+        cur = c.execute("INSERT OR IGNORE INTO notifications (created_at, monitor_id, kind, title, body, price, bar_time, read, dedupe_key) VALUES (?,?,?,?,?,?,?,0,?)",
+                        (now(), monitor_id, kind, title, body, price, bar_time, dedupe_key))
+        return cur.lastrowid if cur.rowcount else None
+
+
+def notifications_list(unread_only=False, limit=200):
+    with _lock, _conn() as c:
+        rows = c.execute("SELECT n.*, m.name AS monitor_name, m.instrument FROM notifications n LEFT JOIN monitors m ON m.id = n.monitor_id"
+                         + (" WHERE n.read=0" if unread_only else "") + " ORDER BY n.id DESC LIMIT ?", (limit,)).fetchall()
+    return [{**dict(r), "read": bool(r["read"])} for r in rows]
+
+
+def notifications_unread():
+    with _lock, _conn() as c:
+        return c.execute("SELECT COUNT(*) FROM notifications WHERE read=0").fetchone()[0]
+
+
+def notifications_mark(ids=None, read=True):
+    with _lock, _conn() as c:
+        if ids is None:
+            c.execute("UPDATE notifications SET read=?", (1 if read else 0,))
+        else:
+            c.executemany("UPDATE notifications SET read=? WHERE id=?", [(1 if read else 0, int(i)) for i in ids])
+
+
+def preference_get(key, default=None):
+    with _lock, _conn() as c:
+        r = c.execute("SELECT value_json FROM preferences WHERE key=?", (key,)).fetchone()
+    return json.loads(r["value_json"]) if r else default
+
+
+def preference_set(key, value):
+    with _lock, _conn() as c:
+        c.execute("INSERT INTO preferences (key, value_json, updated_at) VALUES (?,?,?) ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json, updated_at=excluded.updated_at",
+                  (key, json.dumps(value), now()))
