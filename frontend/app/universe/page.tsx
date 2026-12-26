@@ -47,13 +47,13 @@ function Results({ run }: { run: Run }) {
   const monitored = useMonitorIndex();
   const [data, setData] = useState<{ rows: Row[]; summary: Summary } | null>(null);
   const [minTrades, setMinTrades] = useState(5);
-  const [flt, setFlt] = useState({ company: '', strategy: '', status: 'all', cagrMin: '', sharpeMin: '', winMin: '', ddMax: '' });
+  const [flt, setFlt] = useState({ company: '', strategy: '', trades: '', status: 'all', cagrMin: '', sharpeMin: '', winMin: '', ddMax: '' });
   const live = run.status === 'running' ? run.counts.backtests_ok : -1;
   useEffect(() => { api<{ rows: Row[]; summary: Summary }>(`/api/universe/runs/${run.id}/results?min_trades=${minTrades}`).then(setData).catch(() => setData(null)); }, [run.id, run.status, live, minTrades]);
   const rows = useMemo(() => (data?.rows ?? []).filter(r => {
     const num = (s: string) => (s.trim() === '' ? null : +s);
     const cagr = num(flt.cagrMin), sh = num(flt.sharpeMin), win = num(flt.winMin), dd = num(flt.ddMax);
-    return (!flt.company || (r.company + ' ' + r.symbol).toLowerCase().includes(flt.company.toLowerCase())) && (!flt.strategy || r.strategy.toLowerCase().includes(flt.strategy.toLowerCase()))
+    return (!flt.trades || (r.n_trades != null && r.n_trades >= Number(flt.trades))) && (!flt.company || (r.company + ' ' + r.symbol).toLowerCase().includes(flt.company.toLowerCase())) && (!flt.strategy || r.strategy.toLowerCase().includes(flt.strategy.toLowerCase()))
       && (flt.status === 'all' || r.status === flt.status) && (cagr == null || (r.cagr_pct ?? -1e9) >= cagr) && (sh == null || (r.sharpe ?? -1e9) >= sh)
       && (win == null || (r.win_rate_pct ?? -1e9) >= win) && (dd == null || Math.abs(r.max_drawdown_pct ?? 1e9) <= dd);
   }), [data, flt]);
@@ -90,12 +90,14 @@ function Results({ run }: { run: Run }) {
           <Field label="Company"><Input value={flt.company} onChange={setF('company')} placeholder="name or symbol" /></Field>
           <Field label="Strategy"><Input value={flt.strategy} onChange={setF('strategy')} placeholder="name" /></Field>
           <Field label="Status"><Select value={flt.status} onChange={setF('status')}><option value="all">All</option><option value="done">Done</option><option value="failed">Failed</option><option value="queued">Waiting</option></Select></Field>
+          <Field label="Minimum trades in table"><Input type="number" min={0} placeholder="All" value={flt.trades} onChange={setF('trades')} /></Field>
           <Field label="CAGR at least %"><Input type="number" value={flt.cagrMin} onChange={setF('cagrMin')} /></Field>
           <Field label="Sharpe at least"><Input type="number" value={flt.sharpeMin} onChange={setF('sharpeMin')} /></Field>
           <Field label="Win rate at least %"><Input type="number" value={flt.winMin} onChange={setF('winMin')} /></Field>
           <Field label="Max drawdown at most %"><Input type="number" value={flt.ddMax} onChange={setF('ddMax')} /></Field>
         </div>
         <div className="flex gap-3 flex-wrap items-center">
+          <p className="w-full text-chip text-muted">Exports include all rows. Fewer than five trades provide little evidence. Testing current constituents can miss delisted companies and overstate returns.</p>
           <a href={`/api/universe/runs/${run.id}/export?format=xlsx&min_trades=${minTrades}`}><Button variant="primary">Export Excel</Button></a>
           <a href={`/api/universe/runs/${run.id}/export?format=csv`}><Button>Export CSV</Button></a>
           <span className="text-chip text-muted">{rows.length} of {data.rows.length} rows shown</span>
@@ -105,7 +107,7 @@ function Results({ run }: { run: Run }) {
             { key: 'status', label: 'Status', render: r => <span className={tone(r.status)} title={r.error ?? ''}>{STATUS[r.status] ?? r.status}</span> }, { key: 'activation', label: 'Activation', render: r => <span className="text-chip text-muted">{r.activation}</span> },
             { key: 'start', label: 'From' }, { key: 'end', label: 'To' },
             { key: 'total_return_pct', label: 'Return %', align: 'right', render: r => f(r.total_return_pct) }, { key: 'cagr_pct', label: 'CAGR %', align: 'right', render: r => f(r.cagr_pct) },
-            { key: 'win_rate_pct', label: 'Win %', align: 'right', render: r => f(r.win_rate_pct, 1) }, { key: 'n_trades', label: 'Trades', align: 'right' },
+            { key: 'win_rate_pct', label: 'Win %', align: 'right', render: r => f(r.win_rate_pct, 1) }, { key: 'n_trades', label: 'Trades', align: 'right', render: r => <span>{r.n_trades ?? 'n/a'}{r.n_trades!=null&&r.n_trades<5&&<span className="ml-2 text-warn font-semibold" title="Fewer than five trades. Historical percentages may be misleading.">Low sample</span>}</span> },
             { key: 'max_drawdown_pct', label: 'Max DD %', align: 'right', render: r => f(r.max_drawdown_pct) }, { key: 'sharpe', label: 'Sharpe', align: 'right', render: r => f(r.sharpe) },
             { key: 'profit_factor', label: 'Profit factor', align: 'right', render: r => f(r.profit_factor) }, { key: 'avg_winner_inr', label: 'Avg profit / winning trade', align: 'right', render: r => f(r.avg_winner_inr, 0) },
             { key: 'avg_loser_inr', label: 'Avg loss / losing trade', align: 'right', render: r => f(r.avg_loser_inr, 0) },

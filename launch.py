@@ -4,6 +4,8 @@ Installs Python packages and rebuilds the web app only when their inputs have ch
 database, reuses a copy that is already running, and opens the browser once the server answers.
 """
 import hashlib
+import os
+from backend import local_store
 import json
 import shutil
 import socket
@@ -131,8 +133,10 @@ def main():
     except subprocess.CalledProcessError as exc:
         sys.exit(f"Setup failed ({exc}). Check your internet connection and run this again.")
     try:
-        saved = backup_database()
-    except (OSError, sqlite3.Error) as exc:
+        db = local_store.prepare(local_store.profile(), DB)
+        os.environ["STUDIO_DATA_DIR"] = str(db.parent)
+        saved = backup_database(db, db.parent / "backups")
+    except (OSError, ValueError, sqlite3.Error) as exc:
         sys.exit(f"Could not back up the database, so the app was not started: {exc}")
     if saved:
         print(f"Database backup: {saved}")

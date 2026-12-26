@@ -5,7 +5,8 @@ import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
-DB_PATH = Path(__file__).resolve().parent.parent / "backtesting_studio.db"
+import os
+DB_PATH = Path(os.environ.get("STUDIO_DATA_DIR", Path(__file__).resolve().parent.parent)) / "backtesting_studio.db"
 _lock = threading.Lock()
 
 

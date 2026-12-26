@@ -403,6 +403,10 @@ def export_frames(run, min_trades=5):
              "sector": "Sector", "strategy": "Strategy", "section": "Strategy type", "status": "Status", "activation": "Activation at run time", "error": "Error", "backtest_id": "Backtest ID",
              "bar_date": "Signal bar", "start": "Backtest start", "end": "Backtest end"}
     results = pd.DataFrame(rows).rename(columns=names)
+    results["Scan ID"] = run["id"]
+    results["Universe as of"] = (run.get("universe") or {}).get("as_of")
+    results["Evidence"] = ["Low sample" if r.get("n_trades") is not None and r["n_trades"] < 5 else "" for r in rows]
+    results["Universe limitation"] = "Current members can introduce survivorship bias."
     comparison = pd.DataFrame(s["strategy_comparison"]).rename(columns={"strategy": "Strategy", "section": "Type", "companies": "Companies", "median_cagr_pct": "Median CAGR %", "median_sharpe": "Median Sharpe",
                                                                          "median_profit_factor": "Median profit factor", "median_max_drawdown_pct": "Median max drawdown %", "median_win_rate_pct": "Median win rate %",
                                                                          "median_trades": "Median trades", "pct_companies_profitable": "% companies profitable"})

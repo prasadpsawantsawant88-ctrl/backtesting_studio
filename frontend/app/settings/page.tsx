@@ -1,4 +1,5 @@
 'use client';
+import { Backups } from '@/components/Backups';
 import { useEffect, useState } from 'react';
 import { Banner, Button, Card, Chip, Field, Input, Section, Select } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -40,6 +41,7 @@ export default function Settings() {
     <Card><div className="p-4 lg:pl-[22px] lg:pr-[56px] grid gap-6 max-w-[860px]">
       <div><Section title="Appearance" /><Field label="Theme"><Select value={themePref} onChange={e => setThemePref(e.target.value as any)}><option value="system">Match system</option><option value="light">Light</option><option value="dark">Dark</option></Select></Field></div>
       <MonitoringPrefs />
+      <Backups />
       <div><Section title="Data sources" />
         {s && <ul className="grid gap-2">
           <li><strong>yfinance</strong>: free Yahoo Finance data. Convenient for research, not an execution-grade feed; availability, adjustments and history can change.</li>

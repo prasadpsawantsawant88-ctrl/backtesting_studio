@@ -1,6 +1,7 @@
 // Line icons from the design spec: 24x24 view box, stroke 1.2, round caps and joins.
 const PATHS: Record<string, import("react").ReactElement> = {
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  layers: <path d="M3 8h18v12H3zM8 8V4h8v4M3 12h18M10 12v2h4v-2" />,
   dashboard: <><rect x="3" y="3" width="7.5" height="7.5" rx="1" /><rect x="13.5" y="3" width="7.5" height="7.5" rx="1" /><rect x="3" y="13.5" width="7.5" height="7.5" rx="1" /><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1" /></>,
   new: <><circle cx="12" cy="12" r="9" /><path d="M10 8.5v7l5.5-3.5z" /></>,
   builder: <><path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" /></>,
