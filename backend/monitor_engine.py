@@ -249,11 +249,11 @@ def evaluate_monitor(cfg, history, benchmark=None, now=None):
         out["notes"].append(fresh["note"])
 
     if kind == "watch":
-        return {**out, **_watch_signal(history, nodes, strat, g, forming)}
+        return {**out, **_watch_signal(history, nodes, strat, g, forming, cfg.get("since"), warmup)}
     return {**out, **_position_signal(history, comp, nodes, cfg, strat, side, e, g, forming, price, now)}
 
 
-def _watch_signal(history, nodes, strat, g, forming):
+def _watch_signal(history, nodes, strat, g, forming, since=None, warmup=0):
     def at(i):
         lg = evaluate(nodes["entry_long"], i)
         sh = strat.get("mode") == "long_short" and evaluate(nodes["entry_short"], i)
@@ -265,7 +265,14 @@ def _watch_signal(history, nodes, strat, g, forming):
             return None, "The short entry rules are true, but so is a short exit rule; the engine lets the exit win."
         return ("long" if lg else "short" if sh else None), None
     side, why = at(g)
-    res = {"position": None}
+    res = {"position": None, "missed": []}
+    if since:                     # completed bars that passed since the last check, oldest first (at most 250)
+        for i in range(max(warmup, g - 250), g):
+            if _ts(history.index[i]) <= since:
+                continue
+            missed_side, _ = at(i)
+            if missed_side:
+                res["missed"].append({"bar_time": _ts(history.index[i]), "side": missed_side, "price": _f(history["Close"].iloc[i])})
     if side:
         res.update(signal="ENTRY", confirmed=True, side=side, headline=f"ENTRY SIGNAL ({side.upper()}) on the {_ts(history.index[g])[:16]} close",
                    reasons=[f"The {side} entry rules are all satisfied on the last completed bar; the strategy would {'buy' if side == 'long' else 'sell short'} at the next open."])

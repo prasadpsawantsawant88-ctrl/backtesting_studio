@@ -8,6 +8,7 @@ import { monitorsChanged } from './Shell';
 import { Banner, Button, Section, Skeleton } from './ui';
 
 const RECHECK_AFTER_MS = 15 * 60_000;
+const SHOW_MISSED_MS = 7 * 24 * 60 * 60_000;
 // Lower comes first. Exits on something you hold outrank new entries; problems come before quiet rows.
 function rank(r: any): number | null {
   if (r.signal === 'EXIT') return r.kind === 'watch' ? 2 : 0;
@@ -21,12 +22,19 @@ export function TodayPanel() {
   const [rows, setRows] = useState<any[] | null>(null);
   const [checked, setChecked] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [missed, setMissed] = useState<any[]>([]);
   const [error, setError] = useState('');
+
+  const loadMissed = useCallback(async () => {
+    const all = await api<any[]>('/api/monitors/signals?limit=500');
+    setMissed(all.filter(s => s.detail?.reconstructed && s.signal === 'ENTRY' && Date.now() - new Date(s.created_at).getTime() < SHOW_MISSED_MS));
+  }, []);
 
   const load = useCallback(async (force: boolean) => {
     setError('');
     try {
       setRows(await api('/api/monitors'));             // saved values appear first, so the page is usable offline
+      await loadMissed();
       let sum = await api('/api/monitors/summary');
       const at = sum.preferences?.last_refresh_at;
       setChecked(at ?? null);
@@ -37,17 +45,19 @@ export function TodayPanel() {
         sum = await api('/api/monitors/summary');
         setChecked(sum.preferences?.last_refresh_at ?? null);
         if (r.busy) setError(r.message);
+        await loadMissed();
         monitorsChanged();
       }
     } catch (e: any) {
       setError(e?.message || 'Could not check the latest prices.');
     } finally { setBusy(false); }
-  }, []);
+  }, [loadMissed]);
   useEffect(() => { load(false); }, [load]);
 
   if (rows != null && rows.length === 0 && !error) return null;
   const attention = (rows ?? []).map(r => ({ r, n: rank(r) })).filter(x => x.n != null).sort((a, b) => a.n! - b.n!).map(x => x.r);
   const quiet = (rows?.length ?? 0) - attention.length;
+  const passed = missed.filter(s => (rows ?? []).some(r => r.id === s.monitor_id));
 
   return (
     <div className="p-4 lg:px-6 py-6 border-b border-line" aria-busy={busy}>
@@ -71,6 +81,17 @@ export function TodayPanel() {
           </ul>
           {quiet > 0 && <p className="text-chip text-muted mt-2">{quiet} other tracked {quiet === 1 ? 'strategy needs' : 'strategies need'} nothing today. <Link href="/monitor/" className="text-primary underline">See all</Link></p>}
         </>}
+      {passed.length > 0 && <div className="mt-4">
+        <h3 className="text-base13 font-semibold mb-1">Entry signals that passed while the app was not checking</h3>
+        <ul className="text-base13 divide-y divide-line border-y border-line">
+          {passed.slice(0, 5).map(s => (
+            <li key={s.id} className="flex flex-wrap gap-x-3 py-2">
+              <span className="font-semibold">{s.instrument}</span><span>{s.bar_time.slice(0, 16)}</span><span className="text-muted">{s.name}</span>
+              <Link className="text-primary underline" href={`/monitor/view/?id=${s.monitor_id}`}>Review</Link>
+            </li>))}
+        </ul>
+        <p className="text-chip text-muted mt-1">Reconstructed from the prices loaded later. Check today's price before acting. {passed.length > 5 && <Link href="/monitor/signals/" className="text-primary underline">See all {passed.length}</Link>}</p>
+      </div>}
     </div>
   );
 }

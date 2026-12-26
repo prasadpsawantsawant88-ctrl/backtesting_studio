@@ -322,3 +322,22 @@ def test_prefill_from_a_backtest_and_the_scheduler_timing(client):
     assert monitor_service._due({**prefs, "last_refresh_at": "2026-11-25T15:20:00"}, datetime(2026, 11, 25, 16, 5))      # once after the close
     assert not monitor_service._due({**prefs, "last_refresh_at": "2026-11-25T16:05:00"}, datetime(2026, 11, 25, 19, 0))
     assert not monitor_service._due({**prefs, "last_refresh_at": "2026-11-27T16:05:00"}, datetime(2026, 11, 28, 11, 0))  # Saturday
+
+
+def test_entries_passed_while_the_app_was_closed_are_reconstructed_once(client):
+    mid = _start(client, kind="watch", entry_date=None, entry_price=None, quantity=None, stop_loss_price=None).json()["id"]
+    m = database.monitor_get(mid)
+    closes = [100.0] * 30
+    closes[25] = closes[27] = 120.0                      # the rule is true on two bars, neither of them the latest
+    df = frame(closes)
+    strat = S(entry=G("AND", C("close", "gt", 110)))
+    watch = cfg(strat, None, df, kind="watch", since=str(df.index[22].date()))
+    ev = evaluate_monitor(watch, df, now=after(df))
+    assert ev["signal"] == "WAIT" and [x["bar_time"][:10] for x in ev["missed"]] == [str(df.index[i].date()) for i in (25, 27)]
+    assert evaluate_monitor({**watch, "since": str(df.index[26].date())}, df, now=after(df))["missed"] == ev["missed"][1:]
+    assert evaluate_monitor({**watch, "since": None}, df, now=after(df))["missed"] == []           # a new monitor has no gap
+    before = len(database.monitor_signals(mid))
+    monitor_service._save_missed(m, ev["missed"])
+    monitor_service._save_missed(m, ev["missed"])
+    rows = [r for r in database.monitor_signals(mid) if (r["detail"] or {}).get("reconstructed")]
+    assert len(rows) == 2 and len(database.monitor_signals(mid)) == before + 2

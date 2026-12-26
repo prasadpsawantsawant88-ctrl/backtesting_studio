@@ -233,6 +233,13 @@ def monitor_signal_add(mid, bar_time, signal, confirmed, price, headline, detail
         return cur.rowcount > 0
 
 
+def monitor_last_checked_bar(mid):
+    """The newest completed bar on which a watch monitor's entry rules were actually evaluated, or None."""
+    with _lock, _conn() as c:
+        r = c.execute("SELECT MAX(bar_time) AS b FROM monitor_signals WHERE monitor_id=? AND confirmed=1 AND signal IN ('ENTRY','WAIT')", (mid,)).fetchone()
+    return r["b"]
+
+
 def monitor_signals(mid=None, limit=500):
     q, args = "SELECT s.*, m.name, m.instrument FROM monitor_signals s JOIN monitors m ON m.id = s.monitor_id", []
     if mid:

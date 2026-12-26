@@ -467,7 +467,8 @@ def refresh(ids=None, offline=False):
                         bench = _history_for(m, cache, offline, bench=True)[0]
                     except DataError as exc:
                         raise DataError(f"Benchmark {m['strategy']['benchmark']} could not be loaded: {exc}")
-                ev = evaluate_monitor(_engine_cfg(m), hist, bench)
+                since = database.monitor_last_checked_bar(m["id"]) if m["kind"] == "watch" else None
+                ev = evaluate_monitor({**_engine_cfg(m), "since": since}, hist, bench)
                 ev["data"] = {k: meta.get(k) for k in ("mode", "error", "retrieved_at", "price_convention", "delay_note", "provider")}
                 if meta.get("error"):
                     ev.setdefault("notes", []).append(f"The latest download failed, so cached prices were used: {meta['error'][:160]}")
@@ -497,9 +498,27 @@ def _save_eval(m, ev):
     bar = bar or market_calendar.now_ist().date().isoformat()
     pos = ev.get("position") or {}
     detail = {"reasons": ev.get("reasons"), "indicators": [{"label": i["label"], "value": i["now"]} for i in ev.get("indicators") or []],
-              "return_pct": pos.get("return_pct"), "stop": pos.get("stop"), "target": pos.get("target"), "exit_event": ev.get("exit_event"), "provisional": ev.get("provisional")}
+              "return_pct": pos.get("return_pct"), "stop": pos.get("stop"), "target": pos.get("target"), "exit_event": ev.get("exit_event"), "provisional": ev.get("provisional"),
+              "reconstructed": bool(ev.get("as_of") and bar < ev["as_of"])}
+    _save_missed(m, ev.pop("missed", None))
     database.monitor_signal_add(m["id"], bar, sig, bool(ev.get("confirmed")), ev.get("price"), ev.get("headline"), detail)
     _alert(m, ev, bar)
+
+
+def _save_missed(m, missed):
+    """Entry signals on bars nobody checked at the time. They are worked out afterwards from the prices loaded now, and say so."""
+    added = []
+    for x in missed or []:
+        headline = f"ENTRY SIGNAL ({x['side'].upper()}) on the {x['bar_time'][:16]} close, reconstructed afterwards"
+        detail = {"reconstructed": True, "side": x["side"], "indicators": [],
+                  "reasons": ["The app did not check this bar at the time. Recalculated later from the prices then available."]}
+        if database.monitor_signal_add(m["id"], x["bar_time"], "ENTRY", True, x["price"], headline, detail):
+            added.append(x)
+    if added:
+        last = added[-1]
+        notifications.notify(m["id"], "entry", f"{len(added)} missed entry signal(s) · {m['name']} on {m['instrument']}",
+                             f"Most recent on {last['bar_time'][:16]}. Check current prices before acting.", last["price"], last["bar_time"],
+                             f"{m['id']}|missed|{last['bar_time']}")
 
 
 def _alert(m, ev, bar):

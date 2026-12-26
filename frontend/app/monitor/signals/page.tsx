@@ -25,7 +25,7 @@ export default function SignalHistory() {
       {rows == null ? <Skeleton h={240} /> : <DataTable caption="Signal history" rows={shown} rowKey={r => r.id} pageSizes={[50, 100, 200]} empty="No signals yet. They are recorded each time a monitored strategy is checked on a new bar."
         cols={[{ key: 'bar_time', label: 'Bar' }, { key: 'instrument', label: 'Stock' },
           { key: 'name', label: 'Strategy', render: r => <Link className="text-primary underline" href={`/monitor/view/?id=${r.monitor_id}`}>{r.name}</Link> },
-          { key: 'signal', label: 'Signal', render: r => <SignalBadge signal={r.signal} confirmed={r.confirmed} compact /> },
+          { key: 'signal', label: 'Signal', render: r => <><SignalBadge signal={r.signal} confirmed={r.confirmed} compact />{r.detail?.reconstructed && <span className="block text-chip text-muted">Reconstructed</span>}</> },
           { key: 'price', label: 'Price', align: 'right', render: r => px(r.price) },
           { key: 'headline', label: 'Trigger', render: r => <span className="whitespace-normal">{r.headline}</span> },
           { key: 'detail', label: 'Indicator values', render: r => <span className="text-chip text-muted whitespace-normal">{(r.detail?.indicators ?? []).map((i: any) => `${i.label} ${px(i.value)}`).join(' · ') || '—'}</span> }]} />}
