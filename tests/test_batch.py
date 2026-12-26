@@ -149,16 +149,17 @@ def test_todays_signals(client, monkeypatch):
     r = client.get(f"/api/batches/{bid}/signals")
     assert r.status_code == 422 and "real prices" in r.json()["detail"]
     # pretend the batch used a real provider, but serve synthetic prices to keep the test offline
-    real = {**job_manager.batch_status(bid), "synthetic": False, "data": {**b["data"], "provider": "yfinance"}}
-    monkeypatch.setattr(signal_service.job_manager, "batch_status", lambda _id: real)
-    monkeypatch.setattr(signal_service, "load_history", lambda sym, start, end, interval, provider, adjusted, refresh: data_provider.load_history(sym, "2021-01-01", "2023-06-30", interval, "synthetic_demo", True, False))
-    out = client.get(f"/api/batches/{bid}/signals").json()
-    by = {x["name"]: x for x in out["rows"]}
+    # a nested patch context, so undoing it leaves the client fixture's temporary database in place
+    with monkeypatch.context() as mp:
+        real = {**job_manager.batch_status(bid), "synthetic": False, "data": {**b["data"], "provider": "yfinance"}}
+        mp.setattr(signal_service.job_manager, "batch_status", lambda _id: real)
+        mp.setattr(signal_service, "load_history", lambda sym, start, end, interval, provider, adjusted, refresh: data_provider.load_history(sym, "2021-01-01", "2023-06-30", interval, "synthetic_demo", True, False))
+        out = client.get(f"/api/batches/{bid}/signals").json()
+        by = {x["name"]: x for x in out["rows"]}
     assert out["n_strategies"] == 3 and out["bar_date"] and out["last_close"] > 0 and "not advice" in out["disclaimer"]
     a = by["Always in"]
     assert a["signal"] == "long" and a["stop"] == round(out["last_close"] * 0.95, 2) and a["target"] == round(out["last_close"] * 1.10, 2)
     assert a["items"][0]["met"] and a["items"][0]["worked"] and "Entry rules are true" in a["summary"]
     assert by["Never in"]["signal"] == "none" and by["Never in"]["summary"].startswith("0 of 1")
     assert out["rows"][0]["name"] == "Always in" and out["n_long"] >= 1
-    monkeypatch.undo()
     assert client.get("/api/batches/nope/signals").status_code == 404

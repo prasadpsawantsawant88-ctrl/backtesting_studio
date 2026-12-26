@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { Banner, Button, Card, Chip, Section, Select, Skeleton, SyntheticRibbon } from '@/components/ui';
 import { DataTable } from '@/components/DataTable';
 import { api } from '@/lib/api';
+import { AlreadyMonitored, StartUsing, useMonitorIndex } from '@/components/monitor';
 import { rate, ratio, ret, signClass } from '@/lib/format';
 
 type Row = Item & Record<string, any>;
@@ -15,6 +16,7 @@ interface SigRow { name: string; section: string | null; id: string; signal: 'lo
 interface Signals { instrument: string; interval: string; bar_date: string; last_close: number; checked_at: string; note: string | null; n_long: number; n_short: number; n_strategies: number; rows: SigRow[]; disclaimer: string }
 
 function TodaySignals({ id }: { id: string }) {
+  const monitored = useMonitorIndex();
   const [data, setData] = useState<Signals | null>(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   const [today, setToday] = useState(false); const [all, setAll] = useState(false);
   const run = async () => {
@@ -48,6 +50,7 @@ function TodaySignals({ id }: { id: string }) {
                 {i.worked.length > 0 && <ol className="pl-3 mt-1 grid gap-0.5">{i.worked.map((w, n) => <li key={n}>{w.text}{w.ok != null && <strong className={w.ok ? 'text-gain ml-1' : 'text-loss ml-1'}>{w.ok ? 'PASS' : 'FAIL'}</strong>}</li>)}</ol>}</li>)}</ul></details> },
             { key: 'stop', label: 'Stop (from last close)', align: 'right', render: r => r.stop != null ? r.stop.toLocaleString('en-IN') : '' },
             { key: 'target', label: 'Target (from last close)', align: 'right', render: r => r.target != null ? r.target.toLocaleString('en-IN') : '' },
+            { key: 'use', label: 'Use it', render: r => <span className="flex gap-2 items-center"><StartUsing small source={{ backtest: r.id }} label="Start using" /><StartUsing small source={{ backtest: r.id, kind: 'watch' }} label="Watch" /><AlreadyMonitored m={monitored(data.instrument, null, r.name)} /></span> },
           ]} />
         <p className="text-chip text-muted">{data.disclaimer} Stop and target are indicative: the real ones are measured from the actual fill price.</p>
       </>}
@@ -110,6 +113,7 @@ function Inner() {
             { key: 'win_rate_pct', label: 'Win rate', align: 'right', render: r => rate(r.win_rate_pct) },
             { key: 'profit_factor', label: 'Profit factor', align: 'right', render: r => ratio(r.profit_factor) },
             { key: 'exposure_pct', label: 'Time in market', align: 'right', render: r => rate(r.exposure_pct) },
+            { key: 'use', label: '', render: r => r.id && r.status === 'done' ? <StartUsing small source={{ backtest: r.id }} label="Start using" /> : null },
           ]} />
         <p className="text-chip text-muted">Each strategy is also saved as its own backtest in Backtest Results{b.synthetic ? ' (not for synthetic data)' : ''}. Strategies with only a few trades have statistics too noisy to compare.</p>
       </div>

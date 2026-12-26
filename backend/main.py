@@ -15,6 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from . import universe_run_service, universe_service, batch_report_service, signal_service, database, export_service, job_manager, report_service
+from . import market_calendar, monitor_service
 from .data_provider import INTERVALS, PROVIDERS, DataError, load_history, warmup_start
 from .data_validation import data_quality_report
 from .indicators import catalog_for_api
@@ -27,9 +28,16 @@ ASSETS = json.loads((ROOT / "data" / "assets_seed.json").read_text())
 app = FastAPI(title="Backtesting Studio", version="0.1.0")
 database.init_db()
 universe_run_service.recover()
+monitor_service.start_scheduler()       # background monitor refresh; does nothing unless switched on in Preferences
 
 
 # ---------------- assets & data ----------------
+@app.get("/api/health")
+def health():
+    """Lets launch.py tell this app apart from anything else using the port."""
+    return {"app": "backtesting-studio"}
+
+
 @app.get("/api/assets/search")
 def search_assets(q: str = "", type: str = "", sector: str = "", exchange: str = "", market: str = "", live: bool = False):
     ql = q.strip().lower()
@@ -510,6 +518,132 @@ def report_download(bid: str, format: str = "pdf", run: str | None = None, file:
 
 def _cd(name):
     return {"Content-Disposition": f'attachment; filename="{name}"'}
+
+
+# ---------------- Currently Using Strategies (monitoring; research only, never places orders) ----------------
+def _monitor_call(fn, *a, **k):
+    try:
+        return fn(*a, **k)
+    except monitor_service.Conflict as exc:
+        raise HTTPException(409, str(exc))
+    except KeyError as exc:
+        raise HTTPException(404, str(exc.args[0]) if exc.args else "Not found.")
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+
+
+@app.get("/api/monitors")
+def monitors_list(status: str = "active"):
+    """Monitored strategies as dashboard rows. status: active | closed | archived | all."""
+    st = ("active", "closed", "archived") if status == "all" else tuple(x for x in status.split(",") if x in ("active", "closed", "archived")) or ("active",)
+    return monitor_service.rows(st)
+
+
+@app.get("/api/monitors/summary")
+def monitors_summary():
+    return monitor_service.summary()
+
+
+@app.get("/api/monitors/index")
+def monitors_index():
+    """Active monitors in brief (instrument, preset, strategy hash), so other screens can show 'already monitored'."""
+    return monitor_service.index()
+
+
+@app.get("/api/monitors/journal")
+def monitors_journal():
+    """Closed and archived strategies: actual exit against the strategy's own exit."""
+    return monitor_service.journal()
+
+
+@app.get("/api/monitors/signals")
+def monitors_signals(limit: int = 500):
+    from . import database as _db
+    return _db.monitor_signals(None, min(max(limit, 1), 2000))
+
+
+@app.post("/api/monitors/prefill")
+def monitors_prefill(body: dict = Body(...)):
+    """What the 'Start using strategy' form can fill in by itself: {type: backtest|preset|saved|strategy, backtest_id|preset|saved_id|strategy, instrument}."""
+    return _monitor_call(monitor_service.prefill, body)
+
+
+@app.post("/api/monitors/refresh")
+def monitors_refresh(body: dict = Body(default={})):
+    """Evaluate all active monitors (or body.ids) on the latest available prices."""
+    return monitor_service.refresh(body.get("ids") or None)
+
+
+@app.post("/api/monitors")
+def monitors_create(body: dict = Body(...)):
+    if len(json.dumps(body)) > 200_000:
+        raise HTTPException(413, "Request too large.")
+    return _monitor_call(monitor_service.create, body)
+
+
+@app.get("/api/monitors/{mid}")
+def monitors_detail(mid: str, chart: bool = True):
+    return _monitor_call(monitor_service.detail, mid, chart)
+
+
+@app.patch("/api/monitors/{mid}")
+def monitors_update(mid: str, body: dict = Body(...)):
+    return _monitor_call(monitor_service.update, mid, body)
+
+
+@app.post("/api/monitors/{mid}/transactions")
+def monitors_transaction(mid: str, body: dict = Body(...)):
+    """Change quantity: {kind: add|exit, date, price, quantity, costs, notes}."""
+    return _monitor_call(monitor_service.add_transaction, mid, body)
+
+
+@app.post("/api/monitors/{mid}/close")
+def monitors_close(mid: str, body: dict = Body(...)):
+    """Record your exit (all or part): {exit_date, exit_price, quantity, reason, costs, followed_signal, notes}. Places no order."""
+    return _monitor_call(monitor_service.close, mid, body)
+
+
+@app.post("/api/monitors/{mid}/archive")
+def monitors_archive(mid: str):
+    return _monitor_call(monitor_service.archive, mid)
+
+
+@app.post("/api/monitors/{mid}/restore")
+def monitors_restore(mid: str):
+    return _monitor_call(monitor_service.archive, mid, True)
+
+
+@app.get("/api/notifications")
+def notifications_list(unread: bool = False):
+    return database.notifications_list(unread)
+
+
+@app.get("/api/notifications/count")
+def notifications_count():
+    return {"unread": database.notifications_unread()}
+
+
+@app.post("/api/notifications/read")
+def notifications_read(body: dict = Body(default={})):
+    """{ids: [..]} marks those read; {} marks all read; {read: false} marks unread."""
+    database.notifications_mark(body.get("ids"), bool(body.get("read", True)))
+    return {"unread": database.notifications_unread()}
+
+
+@app.get("/api/preferences")
+def preferences_get():
+    return monitor_service.preferences()
+
+
+@app.put("/api/preferences")
+def preferences_put(body: dict = Body(...)):
+    return _monitor_call(monitor_service.set_preferences, body)
+
+
+@app.get("/api/market/status")
+def market_status(symbol: str = "^NSEI"):
+    """Exchange session (open / closed / holiday) in IST. Prices from Yahoo are delayed, never live."""
+    return market_calendar.session_state(symbol)
 
 
 # ---------------- frontend (static export of the Next.js app: cd frontend && npm run build) ----------------

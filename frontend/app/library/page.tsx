@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Banner, Button, Card, Chip, Input, Section } from '@/components/ui';
 import { api } from '@/lib/api';
+import { StartUsing } from '@/components/monitor';
 import { useApp } from '@/lib/state';
 import type { Preset } from '@/lib/types';
 import { dateOnly } from '@/lib/format';
@@ -22,7 +23,7 @@ function PresetCard({ p, vals, setVals, use }: { p: Preset; vals: Record<string,
       {p.params.length > 0 && <div className="grid grid-cols-2 gap-2">{p.params.filter(x => typeof x.default === 'number').map(x => (
         <label key={x.name} className="text-chip text-muted">{x.name}<Input type="number" min={x.min} max={x.max} step={x.step} value={vals[p.id]?.[x.name] ?? (x.default as number)} onChange={e => setVals((v: any) => ({ ...v, [p.id]: { ...(v[p.id] ?? {}), [x.name]: +e.target.value } }))} /></label>))}</div>}
       <p className="text-chip text-muted"><strong>Limits:</strong> {p.limits}{p.needs_benchmark ? ' Needs a benchmark.' : ''}</p>
-      <div className="mt-auto"><Button variant="primary" onClick={() => use(p.id)}>Use as template</Button></div>
+      <div className="mt-auto flex gap-2 flex-wrap"><Button variant="primary" onClick={() => use(p.id)}>Use as template</Button><StartUsing source={{ preset: p.id }} label="Start using" /></div>
     </article>);
 }
 
@@ -59,7 +60,7 @@ export default function Library() {
       })}
       <Section title="Your saved strategies" />
       {saved.length === 0 ? <p className="text-body">None yet. Save a strategy from the builder; saving under the same name creates a new version and keeps the old ones.</p> :
-        <ul className="divide-y divide-line border-y border-line">{saved.map(s => <li key={s.id} className="flex items-center gap-3 py-2"><span className="font-semibold">{s.name}</span><Chip>v{s.version}</Chip><span className="text-muted text-chip">{dateOnly(s.created_at)}</span><span className="flex-1" /><Button onClick={() => useSaved(s.id)}>Open in builder</Button></li>)}</ul>}
+        <ul className="divide-y divide-line border-y border-line">{saved.map(s => <li key={s.id} className="flex items-center gap-3 py-2"><span className="font-semibold">{s.name}</span><Chip>v{s.version}</Chip><span className="text-muted text-chip">{dateOnly(s.created_at)}</span><span className="flex-1" /><StartUsing source={{ saved: s.id }} label="Start using" small /><Button onClick={() => useSaved(s.id)}>Open in builder</Button></li>)}</ul>}
     </div></Card>
   );
 }

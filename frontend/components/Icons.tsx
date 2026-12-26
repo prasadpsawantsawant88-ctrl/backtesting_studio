@@ -1,5 +1,6 @@
 // Line icons from the design spec: 24x24 view box, stroke 1.2, round caps and joins.
 const PATHS: Record<string, import("react").ReactElement> = {
+  menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   dashboard: <><rect x="3" y="3" width="7.5" height="7.5" rx="1" /><rect x="13.5" y="3" width="7.5" height="7.5" rx="1" /><rect x="3" y="13.5" width="7.5" height="7.5" rx="1" /><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1" /></>,
   new: <><circle cx="12" cy="12" r="9" /><path d="M10 8.5v7l5.5-3.5z" /></>,
   builder: <><path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" /></>,
@@ -19,6 +20,15 @@ const PATHS: Record<string, import("react").ReactElement> = {
   cross: <path d="M6 6l12 12M18 6L6 18" />, lock: <><rect x="5" y="11" width="14" height="9" rx="1.5" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
   star: <path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" />,
   download: <path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 20h14" />,
+  pulse: <path d="M3 12h4l2.5-6 4 12 2.5-6H21" />,
+  eye: <><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="3" /></>,
+  list: <path d="M8 6.5h12M8 12h12M8 17.5h12M4 6.5h.01M4 12h.01M4 17.5h.01" strokeWidth="1.4" />,
+  bell: <><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z" /><path d="M10 20.5a2 2 0 0 0 4 0" /></>,
+  archive: <><rect x="3.5" y="4" width="17" height="4.5" rx="1" /><path d="M5 8.5v11h14v-11M10 12.5h4" /></>,
+  scan: <><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3" /><path d="M7 15l3-4 3 2 4-5" /></>,
+  chevron: <path d="M9 6l6 6-6 6" />,
+  refresh: <><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8" /><path d="M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16" /><path d="M20 20v-4h-4" /></>,
+  grid: <><rect x="4" y="4" width="7" height="7" rx="1" /><rect x="13" y="4" width="7" height="7" rx="1" /><rect x="4" y="13" width="7" height="7" rx="1" /><rect x="13" y="13" width="7" height="7" rx="1" /></>,
 };
 export type IconName = keyof typeof PATHS;
 export function Icon({ name, size = 18, className = '', stroke }: { name: IconName; size?: number; className?: string; stroke?: string }) {

@@ -74,7 +74,7 @@ export function ResultsView({ result }: { result: Result }) {
           {split && <span className="flex gap-[7px] ml-auto" role="group" aria-label="Evaluation segment">{result.runs.map(r => <Chip key={r.label} active={r.label === run.label} onClick={() => setLabel(r.label)}>{evalKind(r.label)}</Chip>)}</span>}
         </div>
         {Array.from(new Set<string>([...result.strategy_warnings, ...run.warnings, ...result.data.quality.warnings])).map((w: string, i: number) => <div key={i} className="px-4 lg:px-[22px] pt-3"><Banner kind="warn">{w}</Banner></div>)}
-        <Body key={run.label + tab} result={result} run={run} />
+        <Body navigate={setTab} key={run.label + tab} result={result} run={run} />
       </Card>
     </div>
   );

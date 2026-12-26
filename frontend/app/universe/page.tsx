@@ -1,5 +1,6 @@
 'use client';
 // Top 100 run: for each of the Top 100 Nifty 500 companies, backtest only the strategies whose buy rules are true today.
+import { AlreadyMonitored, StartUsing, useMonitorIndex } from '@/components/monitor';
 import Link from 'next/link';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -43,6 +44,7 @@ function Rank({ title, rows, k, d = 2, suffix = '' }: { title: string; rows: Row
 }
 
 function Results({ run }: { run: Run }) {
+  const monitored = useMonitorIndex();
   const [data, setData] = useState<{ rows: Row[]; summary: Summary } | null>(null);
   const [minTrades, setMinTrades] = useState(5);
   const [flt, setFlt] = useState({ company: '', strategy: '', status: 'all', cagrMin: '', sharpeMin: '', winMin: '', ddMax: '' });
@@ -106,7 +108,8 @@ function Results({ run }: { run: Run }) {
             { key: 'win_rate_pct', label: 'Win %', align: 'right', render: r => f(r.win_rate_pct, 1) }, { key: 'n_trades', label: 'Trades', align: 'right' },
             { key: 'max_drawdown_pct', label: 'Max DD %', align: 'right', render: r => f(r.max_drawdown_pct) }, { key: 'sharpe', label: 'Sharpe', align: 'right', render: r => f(r.sharpe) },
             { key: 'profit_factor', label: 'Profit factor', align: 'right', render: r => f(r.profit_factor) }, { key: 'avg_winner_inr', label: 'Avg profit / winning trade', align: 'right', render: r => f(r.avg_winner_inr, 0) },
-            { key: 'avg_loser_inr', label: 'Avg loss / losing trade', align: 'right', render: r => f(r.avg_loser_inr, 0) }]} />
+            { key: 'avg_loser_inr', label: 'Avg loss / losing trade', align: 'right', render: r => f(r.avg_loser_inr, 0) },
+            { key: 'use', label: 'Use it', render: r => r.backtest_id && r.status === 'done' ? <span className="flex gap-2 items-center"><StartUsing small source={{ backtest: r.backtest_id }} label="Start using" /><StartUsing small source={{ backtest: r.backtest_id, kind: 'watch' }} label="Watch" /><AlreadyMonitored m={monitored(r.symbol, null, r.strategy)} /></span> : null }]} />
         {s.no_active.length > 0 && <details><summary className="cursor-pointer font-semibold">{s.no_active.length} companies with No Active Strategies</summary><p className="text-chip text-muted mt-1">{s.no_active.map(x => x.company).join(', ')}</p></details>}
         {s.failed_companies.length > 0 && <details open><summary className="cursor-pointer font-semibold text-loss">{s.failed_companies.length} companies failed</summary><ul className="text-chip mt-1 grid gap-0.5">{s.failed_companies.map(x => <li key={x.symbol}><strong>{x.company}</strong>: {x.error}</li>)}</ul></details>}
       </div>

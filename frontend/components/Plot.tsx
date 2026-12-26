@@ -34,7 +34,7 @@ export function baseLayout(t: Tokens, narrow: boolean, extra: Record<string, any
   const axis = { gridcolor: t.grid, gridwidth: 0.9, zeroline: false, linecolor: t.border, tickfont: axisFont, automargin: true };
   return {
     paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', autosize: true,
-    font: { family: '"Nunito Sans", Mulish, "Segoe UI", system-ui, sans-serif', color: t['text-body'], size: narrow ? 11 : 11 },
+    font: { family: '"Inter Variable", "Segoe UI", system-ui, sans-serif', color: t['text-body'], size: narrow ? 11 : 11 },
     margin: { l: 48, r: 18, t: 8, b: 34 }, hovermode: 'x unified', showlegend: false,
     hoverlabel: { bgcolor: t.tooltip, bordercolor: t.tooltip, font: { color: '#ffffff', size: 11 } },
     xaxis: { ...axis, ...(extra.xaxis || {}) }, yaxis: { ...axis, ...(extra.yaxis || {}) },
