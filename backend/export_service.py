@@ -128,13 +128,13 @@ def xlsx_bytes(result, run):
     runs_tab = pd.DataFrame([{"window": r["label"], "start": r["start"][:10], "end": r["end"][:10], **{k: r["overview"][k] for k in
                               ("total_return_pct", "cagr_pct", "sharpe", "max_drawdown_pct", "n_trades", "final_equity")}} for r in result["runs"]])
     with pd.ExcelWriter(buf, engine="openpyxl") as w:
-        summary.to_excel(w, "Summary", index=False)
-        runs_tab.to_excel(w, "All windows", index=False)
+        summary.to_excel(w, sheet_name="Summary", index=False)
+        runs_tab.to_excel(w, sheet_name="All windows", index=False)
         for name, sheet in (("native_statistics", "Full native statistics"), ("strategy_configuration", "Strategy & configuration"),
                             ("trades", "Trades"), ("trade_journal", "Trade journal"), ("equity_curve", "Equity curve"), ("drawdown_episodes", "Drawdowns"),
                             ("periodic_returns", "Periodic returns"), ("data_quality", "Data quality"),
                             ("benchmark_comparison", "Benchmark comparison"), ("cost_sensitivity", "Cost sensitivity")):
-            f[name].to_excel(w, sheet, index=False)
+            f[name].to_excel(w, sheet_name=sheet, index=False)
         for ws in w.book.worksheets:
             ws.freeze_panes = "A2"
             for col in ws.columns:
