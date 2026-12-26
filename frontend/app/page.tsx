@@ -5,13 +5,16 @@ import { Banner, Button, Card, Chip, Empty, Hairline, Section, Skeleton, Split }
 import { api } from '@/lib/api';
 import { useApp } from '@/lib/state';
 import { dateOnly } from '@/lib/format';
+import { TodayPanel } from '@/components/TodayPanel';
 
 export default function Dashboard() {
   const { ready, strategy } = useApp();
   const [runs, setRuns] = useState<any[] | null>(null); const [watch, setWatch] = useState<string[]>([]); const [mon, setMon] = useState<any>(null);
   useEffect(() => { api('/api/backtests').then(setRuns).catch(() => setRuns([])); api('/api/watchlist').then(setWatch).catch(() => {}); api('/api/monitors/summary').then(setMon).catch(() => {}); }, []);
+  useEffect(() => { const reload = () => { api('/api/monitors/summary').then(setMon).catch(() => {}); }; window.addEventListener('monitors:changed', reload); return () => window.removeEventListener('monitors:changed', reload); }, []);
   return (
     <Card>
+      <TodayPanel />
       <Split
         left={<>
           <Section title="Recent backtests" right={<Link href="/saved/" className="text-base13 text-primary underline">All run history</Link>} />

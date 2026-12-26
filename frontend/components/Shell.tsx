@@ -41,7 +41,7 @@ const NAV: Group[] = [
 
 /** Title, one-line description and (for sub-pages) the parent page, per route. */
 const PAGES: Record<string, { title: string; desc: string; parent?: [string, string] }> = {
-  '/': { title: 'Dashboard', desc: 'Recent research, the strategies you are following, and where to start.' },
+  '/': { title: 'Dashboard', desc: 'What needs review after the latest close.' },
   '/new': { title: 'New backtest', desc: 'Choose an asset, a strategy, capital and costs, and a period, then run a historical simulation.' },
   '/library': { title: 'Strategy library', desc: 'Ready-made strategies to backtest, edit, or start using.' },
   '/builder': { title: 'Strategy builder', desc: 'Build your own rules from indicators and conditions, without code.' },
