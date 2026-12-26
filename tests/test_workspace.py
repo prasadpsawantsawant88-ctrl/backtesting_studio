@@ -39,6 +39,7 @@ def test_invalid_backup_preserves_database(tmp_path,monkeypatch):
     local_store.pending(db).write_text('manual-01.db')
     with pytest.raises(sqlite3.DatabaseError):
         local_store.prepare(tmp_path,tmp_path/"missing")
+    assert local_store.prepare(tmp_path,tmp_path/"missing") == db
     assert "TEST.NS" in database.watchlist_get()
 
 

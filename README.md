@@ -8,6 +8,12 @@ A backtest is a simulation of the past, not a forecast, and nothing here implies
 
 **One click:** double-click `start.bat` on Windows, or `start.command` on a Mac (or run `./start.sh` in a terminal on macOS/Linux). The first run installs everything and builds the web app; after that it starts in seconds and opens your browser. Close the window to stop it.
 
+**Updating on Windows** — Close the old app first. On first launch, the launcher copies an existing backtesting_studio.db beside start.bat into %LOCALAPPDATA%\BacktestingStudio\LocalApp. If you extract into a new folder, copy the old database beside start.bat before first launch. Existing profile data takes precedence. Keep the old folder until you have confirmed the migration.
+
+**Settings → Backups** — Daily snapshots retain 14 copies. Manual backups and pre-restore recovery copies are separate. A queued restore runs at the next restart. To undo it, select the recovery copy and restart again. Backups cover the database only. Keep separate copies of imported CSV files and report outputs.
+
+**Portfolio** uses average cost and recorded fees. Missing or stale prices can leave valuations unavailable. Paper positions are excluded.
+
 **Mac notes:** you need Python 3.11 or newer (the one that ships with macOS is usually older; `brew install python` or the installer from python.org works) and, for the first build only, Node.js (`brew install node`). If macOS refuses to open `start.command` because it was downloaded, right-click it, choose Open, then Open again. If double-clicking does nothing, open Terminal in this folder and run `chmod +x start.command start.sh`, or just run `./start.sh`.
 
 Manual steps:

@@ -70,9 +70,9 @@ def prepare(folder, legacy):
         print("Copied existing data to", folder, "and kept the original.")
     marker = pending(db)
     if marker.exists():
-        source = selected(db, marker.read_text())
         # Claim the request once. A failed restore never loops on future launches.
-        marker.rename(folder/f"restore-{uuid.uuid4().hex}.request")
+        request = marker.rename(folder/f"restore-{uuid.uuid4().hex}.request")
+        source = selected(db, request.read_text())
         rescue = checkpoint(db, "recovery")
         with closing(sqlite3.connect(source)) as src, closing(sqlite3.connect(db)) as dest:
             src.backup(dest)

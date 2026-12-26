@@ -27,7 +27,8 @@ ASSETS = json.loads((ROOT / "data" / "assets_seed.json").read_text())
 
 app = FastAPI(title="Backtesting Studio", version="0.1.0")
 from .workspace_api import router as workspace_router
-app.include_router(workspace_router)
+# Keep local endpoints visible to route audits across FastAPI versions.
+app.router.routes.extend(workspace_router.routes)
 database.init_db()
 universe_run_service.recover()
 monitor_service.start_scheduler()       # background monitor refresh; does nothing unless switched on in Preferences
