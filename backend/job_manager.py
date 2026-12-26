@@ -8,7 +8,8 @@ from . import database
 from .backtest_engine import BacktestError
 from .backtest_service import execute_backtest
 
-OUTPUT_ROOT = Path(__file__).resolve().parent.parent / "outputs"
+import os
+OUTPUT_ROOT = Path(os.environ.get("STUDIO_DATA_DIR", Path(__file__).resolve().parent.parent)) / "outputs"
 MAX_ACTIVE_JOBS = 6
 _executor = ThreadPoolExecutor(max_workers=2)
 _jobs = {}   # id -> {status, progress, message, cancel}

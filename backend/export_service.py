@@ -35,12 +35,15 @@ def get_run(result, label=None):
     raise KeyError(f"No run named '{label}'. Available: {[r['label'] for r in runs]}")
 
 
+from .evidence import research_note
+
 def frames(result, run):
     cur = result["strategy"]["currency"]
     stats = pd.DataFrame([{"Metric": k, "Value": v, "Note": ("value in " + cur) if "[$]" in k else ""} for k, v in run["native_stats"].items()])
     cfg_rows = [{"Setting": "Backtest ID", "Value": result["id"]}, {"Setting": "Run window", "Value": run["label"]},
                 {"Setting": "Evaluation", "Value": result["evaluation"]["label"]}]
     s = result["strategy"]
+    cfg_rows.append({"Setting": "Evidence", "Value": research_note(result, run)})
     for k in ("name", "preset", "instrument", "benchmark", "timeframe", "mode", "initial_capital", "currency", "leverage",
               "min_cash_reserve_pct", "lot_size"):
         cfg_rows.append({"Setting": k, "Value": s.get(k)})
@@ -124,6 +127,7 @@ def xlsx_bytes(result, run):
         ("Buy & hold (executable, same costs) [%]", o["buy_hold_return_executable_pct"]), ("CAGR [%]", o["cagr_pct"]),
         ("Sharpe", o["sharpe"]), ("Sortino", o["sortino"]), ("Max drawdown [%]", o["max_drawdown_pct"]), ("Trades", o["n_trades"]),
         ("Evaluation", result["evaluation"]["label"]), ("Warnings", " | ".join(run["warnings"])),
+        ("Run ID", result["id"]), ("Generated", result["created_at"]), ("Evidence", research_note(result, run)),
     ], columns=["Item", "Value"])
     runs_tab = pd.DataFrame([{"window": r["label"], "start": r["start"][:10], "end": r["end"][:10], **{k: r["overview"][k] for k in
                               ("total_return_pct", "cagr_pct", "sharpe", "max_drawdown_pct", "n_trades", "final_equity")}} for r in result["runs"]])

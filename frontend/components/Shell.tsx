@@ -15,7 +15,7 @@ interface Item { href: string; label: string; icon: IconName; badge?: Badge; als
 interface Group { id: string; label: string; items: Item[] }
 
 const NAV: Group[] = [
-  { id: 'overview', label: 'Overview', items: [{ href: '/', label: 'Dashboard', icon: 'dashboard' }] },
+  { id: 'overview', label: 'Overview', items: [{ href: '/', label: 'Dashboard', icon: 'dashboard' }, { href: '/portfolio/', label: 'Portfolio', icon: 'layers' }] },
   { id: 'backtesting', label: 'Backtesting', items: [
     { href: '/new/', label: 'New backtest', icon: 'new' },
     { href: '/library/', label: 'Strategy library', icon: 'library' },
@@ -50,6 +50,7 @@ const PAGES: Record<string, { title: string; desc: string; parent?: [string, str
   '/saved': { title: 'Run history', desc: 'Every backtest you have run.' },
   '/compare': { title: 'Compare runs', desc: 'Saved backtests side by side, unranked.' },
   '/universe': { title: 'Top 100 scan', desc: 'Which strategies have a buy signal today for each Top 100 company, backtested.' },
+  '/portfolio': { title: 'Portfolio', desc: 'Recorded holdings, average costs and exposure.' },
   '/monitor': { title: 'Currently using', desc: 'Strategies you follow in the market, checked against their own rules on the latest prices.' },
   '/monitor/new': { title: 'Start using a strategy', desc: 'Record a position, a paper trade or a strategy to watch, with the exact rules frozen.', parent: ['Currently Using', '/monitor/'] },
   '/monitor/view': { title: 'Strategy monitor', desc: 'Position, indicators, rules, signals and exit levels for one strategy.', parent: ['Currently Using', '/monitor/'] },

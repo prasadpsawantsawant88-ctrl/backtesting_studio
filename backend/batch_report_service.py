@@ -28,7 +28,7 @@ MIN_TRADES = 5             # fewer trades than this is flagged as low confidence
 TRADES_IN_TABLE = 300
 JOURNAL_TRADES = 10          # each trade now carries its worked arithmetic, so keep this modest; all trades are in the Excel file
 TOP = 5
-RULE = "Historical simulation for research only. It is not investment advice, and past performance does not guarantee future returns."
+RULE = "Historical simulation for research only. Current constituents can introduce survivorship bias. Treat results based on fewer than five trades as preliminary. It is not investment advice, and past performance does not guarantee future returns."
 
 
 # ------------------------------------------------------------------ loading
@@ -394,7 +394,12 @@ def xlsx_bytes(batch_id, window=None):
                   {"Measure": "Strategies blended", "Value": bl["n"]}] if bl else []
     out = io.BytesIO()
     with pd.ExcelWriter(out, engine="openpyxl") as xw:
-        for name, data in (("All strategies", summary), (f"Rankings ({window})", rank), ("Equal-weight blend", blend_rows), ("All trades", trades)):
+        first = next((r["result"] for r in rows if r.get("result")), {})
+        info = [{"Batch":batch_id, "Instrument":first.get("strategy",{}).get("instrument"),
+                 "Window":window, "Source":batch["data"].get("provider"),
+                 "From":batch["data"].get("start"), "To":batch["data"].get("end"),
+                 "Generated":datetime.now().isoformat(timespec="seconds"), "Evidence":RULE}]
+        for name, data in (("All strategies", summary), (f"Rankings ({window})", rank), ("Equal-weight blend", blend_rows), ("All trades", trades), ("About", info)):
             df = pd.DataFrame(data if data else [{"note": "nothing to show"}])
             df.to_excel(xw, sheet_name=name[:31], index=False)
             ws = xw.sheets[name[:31]]; ws.freeze_panes = "A2"

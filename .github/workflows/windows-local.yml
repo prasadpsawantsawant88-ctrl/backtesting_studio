@@ -1,0 +1,57 @@
+name: Windows local release checks
+on:
+  workflow_dispatch:
+  push:
+    branches: [finish/local-portfolio-recovery]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: Studio Test
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Cold launch, dashboard, repeated launch and tests
+        working-directory: Studio Test
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $proc = Start-Process cmd.exe -ArgumentList "/d /c start.bat" -PassThru -RedirectStandardOutput first.log -RedirectStandardError first.err
+          try {
+            $url = "http://127.0.0.1:8000"
+            $ready = $false
+            for ($i=0; $i -lt 300; $i++) {
+              if ($proc.HasExited) { throw "Launcher exited before ready" }
+              try {
+                if ((Invoke-RestMethod "$url/api/health" -TimeoutSec 2).app -eq 'backtesting-studio') { $ready=$true; break }
+              } catch {}
+              Start-Sleep 2
+            }
+            if (!$ready) { throw 'Startup timeout' }
+            foreach ($p in '/', '/monitor/', '/portfolio/', '/settings/', '/universe/', '/builder/', '/results/') {
+              $r = Invoke-WebRequest "$url$p" -UseBasicParsing
+              if ($r.StatusCode -ne 200 -or $r.Content -notmatch '_next/') { throw "Bad route $p" }
+            }
+            $second = Start-Process cmd.exe -ArgumentList "/d /c start.bat" -PassThru -RedirectStandardOutput repeat.log
+            if (!$second.WaitForExit(30000) -or $second.ExitCode -ne 0 -or !(Select-String 'already running' repeat.log)) { throw 'Second launch failed' }
+          } finally {
+            Get-Content first.log,first.err -Tail 40
+            if (!$proc.HasExited) { taskkill /PID $proc.Id /T /F }
+          }
+          .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+          if ($LASTEXITCODE) { throw 'Test dependencies failed' }
+          $env:STUDIO_DATA_DIR = Join-Path $env:RUNNER_TEMP "studio-test-db"
+          New-Item -ItemType Directory -Force -Path $env:STUDIO_DATA_DIR | Out-Null
+          .\.venv\Scripts\python.exe -m pytest tests -q

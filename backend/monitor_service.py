@@ -278,7 +278,7 @@ def position_state(m, txs=None):
             exits.append(t)
     avg = basis / qty if qty > 1e-9 else float(m["entry_price"] or 0)
     return {"open_quantity": round(qty, 6), "avg_entry_price": round(avg, 4) if avg else None, "bought": bought, "realized_pnl": round(realized, 2) if exits else None,
-            "entry_costs": round(entry_fees, 2), "exit_costs": round(exit_fees, 2), "exits": exits, "notional": bought == 0}
+            "remaining_basis": round(basis, 6), "unallocated_fees": unused_fees, "entry_costs": round(entry_fees, 2), "exit_costs": round(exit_fees, 2), "exits": exits, "notional": bought == 0}
 
 
 def _engine_cfg(m, pos=None):

@@ -250,6 +250,8 @@ def _p(text, style):
     return Paragraph(str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"), style)
 
 
+from .evidence import research_note
+
 def pdf_bytes(result, run):
     ss = getSampleStyleSheet()
     body, small = ss["BodyText"], ss["BodyText"].clone("small", fontSize=7.5, leading=9.5)
@@ -258,8 +260,9 @@ def pdf_bytes(result, run):
     doc = SimpleDocTemplate(doc_buf, pagesize=A4, leftMargin=1.5 * cm, rightMargin=1.5 * cm, topMargin=1.5 * cm, bottomMargin=1.5 * cm,
                             title=f"Backtest report {result['id']}")
     E = []
-    E += [Spacer(1, 3 * cm), Paragraph("Backtest research report", ss["Title"]), Paragraph(f"{s['name']} on {s['instrument']}", ss["Heading2"]),
+    E += [Spacer(1, 3 * cm), Paragraph("Backtest research report", ss["Title"]), _p(f"{s['name']} on {s['instrument']}", ss["Heading2"]),
           _p(f"Backtest ID {result['id']} · generated {result['created_at']} · window: {run['label']} ({run['start'][:10]} to {run['end'][:10]})", small),
+          _p(research_note(result, run), body),
           Spacer(1, 0.5 * cm), _p("Historical simulation for research only. It is not investment advice, and past performance does not guarantee future returns. No live trading is performed by this application.", body), PageBreak()]
     E += [Paragraph("1. Executive summary", ss["Heading2"]), _p(result["evaluation"]["label"], body)]
     E += [_table([["Metric", "Value"],

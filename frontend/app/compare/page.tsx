@@ -11,13 +11,26 @@ export default function Compare() {
   const { toast } = useApp(); const t = useTokens();
   const [list, setList] = useState<any[]>([]); const [sel, setSel] = useState<string[]>([]);
   const [table, setTable] = useState<any>(null); const [curves, setCurves] = useState<{ id: string; name: string; label: string; eq: { date: string; equity: number }[] }[]>([]);
+  const [warnings,setWarnings]=useState<string[]>([]);
   const [hidden, setHidden] = useState<Record<string, boolean>>({});
   useEffect(() => { api('/api/backtests').then(l => setList(l.filter((x: any) => x.status === 'done'))).catch(() => {}); }, []);
   const toggle = (id: string) => setSel(s => (s.includes(id) ? s.filter(x => x !== id) : s.length >= 6 ? s : [...s, id]));
   const go = async () => {
     try {
-      setTable(await api('/api/backtests/compare', { method: 'POST', body: { ids: sel } }));
+      const next = (await api<any>('/api/backtests/compare', { method: 'POST', body: { ids: sel } }));
       const res = await Promise.all(sel.map(id => api(`/api/backtests/${id}/results`)));
+      const notes:string[]=[];
+      const fields: [string,(r:any)=>unknown][]=[
+        ['instruments', r=>r.strategy.instrument],['starting capital',r=>r.strategy.initial_capital],
+        ['timeframes',r=>r.strategy.timeframe],['currency',r=>r.strategy.currency],
+        ['benchmarks',r=>r.strategy.benchmark],['trading costs',r=>r.strategy.costs],
+        ['price adjustments',r=>r.data?.meta?.price_convention],['data sources',r=>r.data?.meta?.provider],
+        ['periods or windows',r=>r.runs.map((w:any)=>[w.label,w.start,w.end])]
+      ];
+      const differences=fields.filter(([,read])=>new Set(res.map(r=>JSON.stringify(read(r)))).size>1).map(([name])=>name);
+      if(differences.length)notes.push('Runs differ in '+differences.join(', ')+'. Compare matching assumptions before interpreting performance.');
+      if(next.rows.some((r:any)=>r.n_trades!=null&&r.n_trades<5))notes.push('At least one window has fewer than five trades. Treat its results as preliminary.');
+      setWarnings(notes);setTable(next);setHidden({});
       setCurves(res.flatMap((r: any) => r.runs.map((run: any) => ({ id: r.id, name: r.strategy.name, label: run.label, eq: run.equity }))));
     } catch (e: any) { toast(e.message, 'error'); }
   };
@@ -29,9 +42,10 @@ export default function Compare() {
       <Banner kind="warn">This table ranks nothing and picks no winner. Choosing the best of several backtests on the same period inflates apparent performance; use a validation window to choose and look at the test window once.</Banner>
       <Section title="Choose up to 6 saved backtests" />
       {list.length === 0 ? <Empty icon="compare" text="Run at least two backtests to compare them." /> : <>
-        <div className="flex flex-wrap gap-2">{list.map(l => <Chip key={l.id} active={sel.includes(l.id)} onClick={() => toggle(l.id)}>{l.name} · {l.instrument} · {dateOnly(l.created_at)}</Chip>)}</div>
+        <div className="flex flex-wrap gap-2">{list.map(l => <Chip key={l.id} active={sel.includes(l.id)} onClick={() => {setTable(null);setCurves([]);toggle(l.id)}}>{l.name} · {l.instrument} · {dateOnly(l.created_at)}</Chip>)}</div>
         <div><Button variant="primary" disabled={sel.length < 2} why="Select at least two backtests." onClick={go}>Compare</Button></div></>}
       {table && <>
+        {warnings.map(note=><Banner key={note} kind="warn">{note}</Banner>)}
         <DataTable caption="Comparison of saved backtests (unranked)" rows={table.rows} pageSizes={[25, 50]} rowKey={(r: any, i) => r.id + r.window + i}
           cols={[{ key: 'strategy', label: 'Strategy', render: (r: any) => names[r.id] ?? r.strategy }, { key: 'window', label: 'Window' }, { key: 'start', label: 'Period', render: (r: any) => `${r.start} to ${r.end}` },
             { key: 'total_return_pct', label: 'Return', align: 'right', render: (r: any) => <span className={signClass(r.total_return_pct)}>{ret(r.total_return_pct)}</span> },
