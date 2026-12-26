@@ -263,15 +263,16 @@ def position_state(m, txs=None):
     """Open quantity, average entry price, realized P&L and costs from the position's own transactions."""
     txs = database.monitor_txs(m["id"]) if txs is None else txs
     side = -1 if m["direction"] == "short" else 1
-    qty = basis = realized = bought = entry_fees = exit_fees = 0.0
+    qty = basis = realized = bought = entry_fees = unused_fees = exit_fees = 0.0
     exits = []
     for t in txs:
         q, p, c = float(t["quantity"] or 0), float(t["price"]), float(t["costs"] or 0)
         if t["kind"] in ("entry", "add"):
-            qty, basis, bought, entry_fees = qty + q, basis + p * q, bought + q, entry_fees + c
+            qty, basis, bought, entry_fees, unused_fees = qty + q, basis + p * q, bought + q, entry_fees + c, unused_fees + c
         elif t["kind"] == "exit":
             avg = basis / qty if qty else (m["entry_price"] or p)
-            fee_share = entry_fees * (q / bought) if bought else 0.0
+            fee_share = unused_fees * min(q / qty, 1.0) if qty else 0.0      # each buy-side fee is charged once
+            unused_fees -= fee_share
             realized += side * (p - avg) * q - c - fee_share
             basis, qty, exit_fees = basis - avg * q, qty - q, exit_fees + c
             exits.append(t)

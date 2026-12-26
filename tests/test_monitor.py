@@ -341,3 +341,13 @@ def test_entries_passed_while_the_app_was_closed_are_reconstructed_once(client):
     monitor_service._save_missed(m, ev["missed"])
     rows = [r for r in database.monitor_signals(mid) if (r["detail"] or {}).get("reconstructed")]
     assert len(rows) == 2 and len(database.monitor_signals(mid)) == before + 2
+
+
+def test_average_cost_accounting_and_each_buy_fee_is_charged_once():
+    m = {"id": "x", "direction": "long", "entry_price": 100.0}
+    tx = lambda kind, q, p, c=0.0: {"kind": kind, "quantity": q, "price": p, "costs": c}
+    pos = monitor_service.position_state(m, [tx("entry", 10, 100), tx("add", 10, 120), tx("exit", 5, 130)])
+    assert pos["realized_pnl"] == 100 and pos["open_quantity"] == 15 and pos["avg_entry_price"] == 110      # 1,650 of cost left
+    # sell part, buy more, sell the rest: the 10 paid on the first buy must not be charged as 12.50
+    pos = monitor_service.position_state(m, [tx("entry", 10, 100, 10), tx("exit", 5, 100), tx("add", 10, 100), tx("exit", 15, 100)])
+    assert pos["realized_pnl"] == -10 and pos["open_quantity"] == 0
