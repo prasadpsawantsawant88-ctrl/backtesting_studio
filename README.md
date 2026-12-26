@@ -27,7 +27,7 @@ Tests: `python -m pytest tests -q`   Type check: `cd frontend && npm run lint`
 
 - `yfinance`: free Yahoo Finance data. Convenient, not execution-grade; needs internet.
 - `csv`: put `Date,Open,High,Low,Close,Volume` files at `data/manual_csv/<SYMBOL>.csv`.
-- `synthetic_demo`: random prices for testing the interface only. Always shown with a yellow ribbon and never kept in Saved Research.
+- `synthetic_demo`: random prices for testing the interface only. Always shown with a yellow ribbon and never kept in Run history.
 
 If a provider fails, the run fails with the reason. Nothing is substituted silently.
 
@@ -89,7 +89,7 @@ For each of the Top 100 Nifty 500 companies, one after another: fresh prices are
 
 ## Navigation
 
-The sidebar is grouped and collapsible: **Overview** (Dashboard), **Backtesting** (New Backtest, Strategy Library, Strategy Builder, Backtest Results, Saved Research, Strategy Comparison), **Market Research** (Top 100 Scan), **Strategy Monitoring** (Currently Using, Strategy Watchlist, Signal History, Notifications, Archive & Journal) and **Settings** (Preferences & Data, Help, Account).
+The sidebar is grouped and collapsible: **Overview** (Dashboard), **Backtesting** (New backtest, Strategy library, Strategy builder, Backtest results, Run history, Compare runs), **Market Research** (Top 100 scan), **Strategy Monitoring** (Currently Using, Strategy Watchlist, Signal History, Notifications, Archive & Journal) and **Settings** (Preferences & Data, Help, Account).
 The group of the current page always stays open, other groups remember whether you collapsed them, the rail mode shows icons with tooltips, and on small screens the sidebar becomes a drawer. Badges show actionable signals (EXIT and ENTRY) and unread alerts. Every page has a breadcrumb and a one-line description. The New Backtest wizard and the "Start using strategy" form keep Previous, the step and Next / Run in a sticky bar at the bottom, and say why Next is disabled.
 
 ## Currently Using Strategies (strategy monitoring)

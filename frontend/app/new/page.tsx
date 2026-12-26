@@ -208,7 +208,7 @@ export default function Wizard() {
           </tbody></table></div>
           {multi && <Banner kind="warn" title="Testing many strategies on the same data">The more strategies you try on the same prices, the more likely one looks good purely by luck. Do not simply pick the top result: choose 'Train / validation / test split' in the evaluation step, select on the validation window and look at the test window once.</Banner>}
           <Banner kind="info">Signals use completed bars and orders fill at the next bar's open. This is a historical simulation for research, not a forecast, and it places no real orders.</Banner>
-          {synthetic && <Banner kind="warn">Synthetic data is random and for interface testing only. Results will not be saved to Saved Research.</Banner>}
+          {synthetic && <Banner kind="warn">Synthetic data is random and for interface testing only. Results will not be saved to Run history.</Banner>}
           <label className="flex gap-2 items-start text-base13"><input type="checkbox" className="mt-1" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />
             I understand that these settings, including costs and the evaluation mode, define the result and that past simulated performance does not predict future results.</label>
           {runError && <Banner kind="error" title="The backtest did not finish">{runError}</Banner>}

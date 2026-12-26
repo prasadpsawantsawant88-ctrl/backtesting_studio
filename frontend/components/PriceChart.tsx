@@ -181,10 +181,10 @@ export function PriceChart({ run, height = 420, source }: { run: PriceRun; heigh
   return (
     <div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-3">
-        <div className="flex gap-[7px]" role="group" aria-label="Chart style">
+        <div className="flex flex-wrap gap-[7px]" role="group" aria-label="Chart style">
           {([['candles', 'Candles'], ['ohlc', 'OHLC bars'], ['line', 'Line']] as [Kind, string][]).map(([k, l]) => <Chip key={k} active={kind === k} onClick={() => setKind(k)}>{l}</Chip>)}
         </div>
-        <div className="flex gap-[7px]" role="group" aria-label="Chart layers">
+        <div className="flex flex-wrap gap-[7px]" role="group" aria-label="Chart layers">
           <Chip active={marks} onClick={() => setMarks(v => !v)}>Buy / sell markers</Chip>
           <Chip active={signals} onClick={() => setSignals(v => !v)}>Signal bars</Chip>
           <Chip active={links} onClick={() => setLinks(v => !v)}>Trade lines</Chip>

@@ -14,7 +14,7 @@ export default function Dashboard() {
     <Card>
       <Split
         left={<>
-          <Section title="Recent backtests" right={<Link href="/saved/" className="text-base13 text-primary underline">All saved research</Link>} />
+          <Section title="Recent backtests" right={<Link href="/saved/" className="text-base13 text-primary underline">All run history</Link>} />
           {runs == null ? <Skeleton h={120} /> : runs.length === 0 ? <Empty icon="results" text="No backtests yet. Run your first one to see results here." action={<Link href="/new/"><Button variant="primary">New backtest</Button></Link>} /> :
             <ul className="divide-y divide-line border-y border-line">{runs.slice(0, 8).map(r => (
               <li key={r.id} className="flex items-center gap-3 h-[40px]"><span className="font-semibold truncate">{r.name}</span><span className="text-muted truncate">{r.instrument}</span><span className="flex-1" />

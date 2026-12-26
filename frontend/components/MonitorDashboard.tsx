@@ -125,7 +125,7 @@ export function MonitorDashboard({ watchOnly = false }: { watchOnly?: boolean })
       </div>
       {rows == null ? <Skeleton h={240} /> : (rows.filter(r => !watchOnly || r.kind === 'watch').length === 0
         ? <Empty icon={watchOnly ? 'eye' : 'pulse'} text={watchOnly ? 'Nothing on the watchlist. Watch a strategy on a stock to be told when its entry rules are met, without holding a position.' : 'You are not following any strategy yet. Start one from a backtest result, the strategy library, the Top 100 scan or a batch\'s today\'s signals.'}
-            action={<div className="flex gap-2 flex-wrap justify-center"><Link href="/library/"><Button variant="primary">Strategy library</Button></Link><Link href="/universe/"><Button>Top 100 scan</Button></Link><Link href="/saved/"><Button>Saved research</Button></Link></div>} />
+            action={<div className="flex gap-2 flex-wrap justify-center"><Link href="/library/"><Button variant="primary">Strategy library</Button></Link><Link href="/universe/"><Button>Top 100 scan</Button></Link><Link href="/saved/"><Button>Run history</Button></Link></div>} />
         : groups.map(([g, rs]) => (
           <section key={g || 'all'} className="grid grid-cols-[minmax(0,1fr)] gap-2 min-w-0">
             {g && <Section title={`${g} (${rs.length})`} />}

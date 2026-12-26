@@ -46,7 +46,7 @@ def init_db():
         cols = [r["name"] for r in c.execute("PRAGMA table_info(backtests)")]
         if "synthetic" not in cols:
             c.execute("ALTER TABLE backtests ADD COLUMN synthetic INTEGER DEFAULT 0")
-        # Synthetic-data runs are for interface testing only: they never stay in Saved Research.
+        # Synthetic-data runs are for interface testing only: they never stay in Run history.
         c.execute("DELETE FROM backtests WHERE synthetic=1")
 
 

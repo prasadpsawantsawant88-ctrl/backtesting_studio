@@ -62,7 +62,7 @@ function Inner() {
   }, [pf, step, f.params, f.instrument]);
 
   if (!source) return <Card><div className="p-6 grid gap-3"><Banner kind="info" title="Choose a strategy first">Start using a strategy from one of these places; its rules and settings are filled in for you.</Banner>
-    <div className="flex gap-2 flex-wrap"><Link href="/library/"><Button variant="primary">Strategy library</Button></Link><Link href="/saved/"><Button>Saved research (backtests)</Button></Link><Link href="/universe/"><Button>Top 100 scan</Button></Link><Link href="/builder/"><Button>Strategy builder</Button></Link></div></div></Card>;
+    <div className="flex gap-2 flex-wrap"><Link href="/library/"><Button variant="primary">Strategy library</Button></Link><Link href="/saved/"><Button>Run history (backtests)</Button></Link><Link href="/universe/"><Button>Top 100 scan</Button></Link><Link href="/builder/"><Button>Strategy builder</Button></Link></div></div></Card>;
   if (err) return <Card><div className="p-6"><Banner kind="error" title="Could not prepare this strategy">{err}</Banner></div></Card>;
   if (!pf || !Object.keys(f).length) return <Skeleton h={320} />;
 
