@@ -32,6 +32,12 @@ monitor_service.start_scheduler()       # background monitor refresh; does nothi
 
 
 # ---------------- assets & data ----------------
+@app.get("/api/health")
+def health():
+    """Lets launch.py tell this app apart from anything else using the port."""
+    return {"app": "backtesting-studio"}
+
+
 @app.get("/api/assets/search")
 def search_assets(q: str = "", type: str = "", sector: str = "", exchange: str = "", market: str = "", live: bool = False):
     ql = q.strip().lower()
