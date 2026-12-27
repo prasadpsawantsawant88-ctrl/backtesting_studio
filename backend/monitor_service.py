@@ -276,7 +276,11 @@ def position_state(m, txs=None):
             realized += side * (p - avg) * q - c - fee_share
             basis, qty, exit_fees, cost_sold = basis - avg * q, qty - q, exit_fees + c, cost_sold + avg * q
             exits.append(t)
-    avg = basis / qty if qty > 1e-9 else float(m["entry_price"] or 0)
+    if qty > 1e-9:
+        avg = basis / qty
+    else:                                   # fully closed: average cost of the shares sold, not the first buy price
+        sold = sum(float(t["quantity"] or 0) for t in exits)
+        avg = cost_sold / sold if sold else float(m["entry_price"] or 0)
     return {"open_quantity": round(qty, 6), "avg_entry_price": round(avg, 4) if avg else None, "bought": bought, "realized_pnl": round(realized, 2) if exits else None,
             "remaining_basis": round(basis, 6), "cost_sold": round(cost_sold, 6), "unallocated_fees": unused_fees, "entry_costs": round(entry_fees, 2), "exit_costs": round(exit_fees, 2), "exits": exits, "notional": bought == 0}
 
@@ -387,7 +391,7 @@ def close(mid, body):
         strat_exit = ev.get("exit_event")
         gross_ret = side * (avg_exit / entry_p - 1) * 100
         net_ret = pos["realized_pnl"] / pos["cost_sold"] * 100 if not pos["notional"] and tot_q and pos["realized_pnl"] is not None else None
-        journal = {"exit_date": exit_date, "exit_price": round(avg_exit, 4), "quantity": tot_q or None, "reason": (body.get("reason") or "Closed")[:200],
+        journal = {"exit_date": exit_date, "entry_price": round(entry_p, 4), "exit_price": round(avg_exit, 4), "quantity": tot_q or None, "reason": (body.get("reason") or "Closed")[:200],
                    "followed_signal": bool(followed), "notes": body.get("notes") or None, "realized_pnl": pos["realized_pnl"] if not pos["notional"] else None,
                    "realized_return_pct": round(net_ret if net_ret is not None else gross_ret, 2), "gross_return_pct": round(gross_ret, 2),
                    "return_basis": "after costs" if net_ret is not None else "before costs (no quantity recorded)", "costs": round(pos["entry_costs"] + pos["exit_costs"], 2),
@@ -647,7 +651,7 @@ def journal():
         j = m.get("closed") or {}
         se = j.get("strategy_exit") or {}
         out.append({"id": m["id"], "name": m["name"], "instrument": m["instrument"], "kind": m["kind"], "kind_label": KINDS.get(m["kind"]), "direction": m["direction"], "status": m["status"],
-                    "entry_date": m["entry_date"], "entry_price": m["entry_price"], "exit_date": j.get("exit_date"), "exit_price": j.get("exit_price"), "quantity": j.get("quantity"),
+                    "entry_date": m["entry_date"], "entry_price": j.get("entry_price") or position_state(m)["avg_entry_price"] or m["entry_price"], "exit_date": j.get("exit_date"), "exit_price": j.get("exit_price"), "quantity": j.get("quantity"),
                     "realized_pnl": j.get("realized_pnl"), "realized_return_pct": j.get("realized_return_pct"), "days_held": j.get("days_held"), "reason": j.get("reason"),
                     "followed_signal": j.get("followed_signal"), "strategy_exit_date": se.get("date"), "strategy_exit_price": se.get("price"), "strategy_exit_reason": se.get("reason"),
                     "strategy_return_pct": se.get("return_pct"), "difference_pct": round(j["realized_return_pct"] - se["return_pct"], 2) if se.get("return_pct") is not None and j.get("realized_return_pct") is not None else None,

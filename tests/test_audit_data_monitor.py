@@ -87,3 +87,12 @@ def test_native_chart_works_without_the_internet(tmp_path):
 
     skipped = execute_backtest({**req, "native_chart": False}, "nochart", tmp_path / "n")["runs"][0]
     assert skipped["native_html_path"] is None
+
+
+def test_closed_position_keeps_the_average_cost_of_shares_sold(monkeypatch):
+    txs = [{"kind": k, "quantity": q, "price": p, "costs": c} for k, q, p, c in
+           [("entry", 10, 960, 10), ("add", 5, 1000, 5), ("exit", 6, 1040, 6), ("exit", 9, 940, 4)]]
+    pos = monitor_service.position_state({"id": "x", "direction": "long", "entry_price": 960}, txs)
+    assert pos["open_quantity"] == 0
+    assert pos["avg_entry_price"] == pytest.approx(14600 / 15, abs=1e-4)
+    assert pos["realized_pnl"] == 75.0          # (400 - 6 - 6) + (-300 - 9 - 4)
