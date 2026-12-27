@@ -63,6 +63,7 @@ function Results({ run }: { run: Run }) {
   return (
     <Section title="Consolidated results">
       <div className="grid gap-3 grid-cols-[minmax(0,1fr)]">
+        {c.backtests_ok > 1 && <Banner kind="warn" title={`${c.backtests_ok} backtests were run, so some will look good by chance`}>The best rows in a large scan are the luckiest ones as well as the strongest. Do not treat a top ranking as evidence by itself. Check the number of trades, run a train/validation/test split on anything you plan to use, and remember that today's Top 100 leaves out companies that dropped out earlier.</Banner>}
         <div className="grid gap-2 grid-cols-2 md:grid-cols-4">
           <Tile label="Companies processed" value={`${c.companies_done} / ${c.companies_total}`} />
           <Tile label="Active strategy configurations" value={c.active_found} sub="buy signal on the last bar" />

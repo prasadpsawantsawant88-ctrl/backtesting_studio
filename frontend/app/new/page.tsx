@@ -132,8 +132,8 @@ export default function Wizard() {
             {found == null ? <div className="p-3"><Skeleton h={20} /></div> : found.results.length === 0 ? <p className="p-4 text-body">No match in the built-in list. Any company works: type its Yahoo Finance symbol in 'Selected symbol' below (NSE stocks end in .NS, BSE in .BO, e.g. TATAMOTORS.NS).</p> :
               found.results.map(a => (
                 <button key={a.symbol} role="option" aria-selected={asset?.symbol === a.symbol} onClick={() => pick(a)} className={`w-full text-left px-3 py-2 flex gap-3 items-center hover:bg-canvas ${asset?.symbol === a.symbol ? 'bg-nav-active' : ''}`}>
-                  <span className="font-semibold w-[150px] shrink-0 truncate">{a.symbol}</span><span className="flex-1 truncate text-body">{a.name}</span>
-                  <span className="text-chip text-muted">{a.type}{a.exchange ? ` · ${a.exchange}` : ''}</span>{a.tradable === false && <Chip>Index, not directly tradable</Chip>}
+                  <span className="flex-1 min-w-0 flex flex-col sm:flex-row sm:gap-3"><span className="font-semibold sm:w-[150px] sm:shrink-0 truncate">{a.symbol}</span><span className="sm:flex-1 truncate text-body">{a.name}</span></span>
+                  <span className="text-chip text-muted shrink-0">{a.type}{a.exchange ? ` · ${a.exchange}` : ''}</span>{a.tradable === false && <Chip>Index, not directly tradable</Chip>}
                 </button>))}
           </div>
           <div className="grid sm:grid-cols-2 gap-3">
