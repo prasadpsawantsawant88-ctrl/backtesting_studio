@@ -64,7 +64,7 @@ Critical means money figures or signals were wrong.
 | Core metrics | Verified | independent calculation (synthetic) |
 | Indicators | Working with limitations | main ones checked; not all 60 and 54 candle patterns re-derived |
 | Data download and cache | Working with limitations | real download worked on GitHub; rate limiting not stress-tested live |
-| Top 100 scan | Working with limitations | full run on synthetic prices: 93 of 100 companies seen at last count, 785 backtests, 0 failed. No full live scan |
+| Top 100 scan | Working with limitations | full run on synthetic prices: 100 of 100 companies, 834 backtests, 0 failed. No full live scan |
 | Monitoring and missed signals | Working with limitations | tests and UI runs; see open issues |
 | Portfolio accounting | Verified for average cost | worked example through the UI |
 | Backup, restore, undo | Verified | UI run plus restart |
