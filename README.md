@@ -1,127 +1,188 @@
 # Backtesting Studio
 
-A research tool for testing trading rules on **historical** price data, built on the Python
-[`backtesting.py`](https://kernc.github.io/backtesting.py/) engine. It has no broker connection and places no orders.
-A backtest is a simulation of the past, not a forecast, and nothing here implies a strategy is or will be profitable.
+Test trading rules on historical prices, scan Indian equities for entry signals and review tracked positions after the market closes. Backtesting Studio runs on your computer and opens in your browser.
 
-## Run it
+**[Download ZIP for Windows](https://github.com/prasadpsawantsawant88-ctrl/backtesting_studio/archive/refs/heads/main.zip)** · [Daily review](#daily-review) · [Top 100 scan](#top-100-scan) · [Backups](#updates-and-backups) · [Troubleshooting](#troubleshooting)
 
-**One click:** double-click `start.bat` on Windows, or `start.command` on a Mac (or run `./start.sh` in a terminal on macOS/Linux). The first run installs everything and builds the web app; after that it starts in seconds and opens your browser. Close the window to stop it.
+> [!IMPORTANT]
+> The app has no broker connection and places no orders. A signal means a rule was met. A position appears in your records only when you enter it. Historical performance cannot predict future returns.
 
-**Updating on Windows** — Close the old app first. On first launch, the launcher copies an existing backtesting_studio.db beside start.bat into %LOCALAPPDATA%\BacktestingStudio\LocalApp. If you extract into a new folder, copy the old database beside start.bat before first launch. Existing profile data takes precedence. Keep the old folder until you have confirmed the migration.
+## Start on Windows
 
-**Settings → Backups** — Daily snapshots retain 14 copies. Manual backups and pre-restore recovery copies are separate. A queued restore runs at the next restart. To undo it, select the recovery copy and restart again. Backups cover the database only. Keep separate copies of imported CSV files and report outputs.
+1. Install [Python 3.11 or newer](https://www.python.org/downloads/) and [Node.js LTS](https://nodejs.org/). Select **Add python.exe to PATH** during Python setup.
+2. Download the ZIP above and choose **Extract All**. If you already have a database, read [Updates and backups](#updates-and-backups) before launching.
+3. Open the extracted folder and double-click **`start.bat`**. The first run needs internet to install dependencies and build the interface. Allow a few minutes.
+4. Keep the terminal window open while using the app. The browser opens automatically. Close the terminal window to stop the server.
 
-**Portfolio** uses average cost and recorded fees. Missing or stale prices can leave valuations unavailable. Paper positions are excluded.
+On subsequent visits, double-click `start.bat` again. The launcher reuses the installed dependencies and build when possible. No cloud deployment or account is required.
 
-**Mac notes:** you need Python 3.11 or newer (the one that ships with macOS is usually older; `brew install python` or the installer from python.org works) and, for the first build only, Node.js (`brew install node`). If macOS refuses to open `start.command` because it was downloaded, right-click it, choose Open, then Open again. If double-clicking does nothing, open Terminal in this folder and run `chmod +x start.command start.sh`, or just run `./start.sh`.
+<details>
+<summary>macOS and Linux</summary>
 
-Manual steps:
+Install Python 3.11+ and Node.js LTS. On macOS, open `start.command`. On either platform, open a terminal in the extracted project folder and run `bash start.sh`. If needed on macOS, run `chmod +x start.command start.sh` to enable double-click launch.
 
-```bash
-pip install -r requirements.txt
-cd frontend && npm install && npm run build && cd ..     # builds the web app into frontend/out
-uvicorn backend.main:app --port 8000                      # open http://127.0.0.1:8000
+</details>
+
+## Daily review
+
+**First visit?** Open **New backtest**, choose a company such as `INFY.NS`, select daily bars and a preset, then review the dates, costs and data quality before running. Open **Backtest results** to inspect the trades behind the return.
+
+| When you want to… | Open | What to check |
+|---|---|---|
+| Review the day | Dashboard | Action counts, latest completed bar, indicator values and signal dates |
+| Find new candidates | Top 100 scan | Entry matches, failed downloads and trade counts |
+| Reuse a rule | Strategy library or Strategy builder | Save an editable copy of the rules |
+| Follow one company and rule | Currently Using or Strategy Watchlist | Choose watch only, a paper trade or a real position |
+| Review exposure | Portfolio | Holdings by company or strategy, cost and profit or loss |
+| Investigate a change | Signal History or Notifications | When the rule fired and whether it was reconstructed |
+| Check a past decision | Archive & Journal | Recorded exit versus the strategy’s first exit |
+| Compare experiments | Run history → Compare runs | Dates, instruments, costs and comparison warnings |
+
+### Read a signal
+
+For example, suppose your rule says **enter when SMA 50 crosses above SMA 20** and **exit when it crosses below**. The numbers below are illustrative.
+
+| Completed session | SMA 50 | SMA 20 | What changed |
+|---|---:|---:|---|
+| Monday | 98 | 100 | No entry yet |
+| Tuesday | 102 | 101 | Crossed above. Entry signal for a watch |
+| Wednesday | 104 | 102 | Still above. No new crossover |
+| Thursday | 101 | 103 | Crossed below. Exit signal for a recorded position |
+
+Check the **bar date** before acting. A signal marked **Reconstructed** was found by replaying missed bars when the app reopened. It may have occurred several sessions ago. The app cannot send alerts while the server is stopped.
+
+- **WAIT / ENTRY SIGNAL** describe a watched rule. Neither records a purchase.
+- **HOLD / CAUTION / EXIT** describe an open position. Caution means the price is near a configured threshold.
+- **DATA UNAVAILABLE** means there is insufficient reliable data to evaluate the rule. Check the price source and refresh.
+
+## Top 100 scan
+
+1. **Check the company list.** Refresh from NSE and Yahoo to rank Nifty 500 constituents by market capitalisation, or inspect the bundled [fallback list](data/universe_top100.json). Each run records the list it used.
+2. **Run the scan.** The app checks selected rules against each company’s latest completed bar. Only matching long-entry rules advance to historical backtesting. Large scans can take hours. Open an interrupted scan and choose **Resume** to continue.
+3. **Check coverage first.** A company with failed price data is different from a company with no matching rule. Review failures before interpreting the rankings.
+4. **Inspect the evidence.** Compare CAGR, drawdown, Sharpe ratio and trade count. **Low sample** flags 0–4 trades. Use the minimum-trades filter to narrow results. Testing today’s constituents over earlier dates can introduce survivorship bias.
+5. **Save or track.** Saving keeps reusable rules in the library. To get dashboard updates, start tracking the company and strategy. Choose **watch only** if you have no position.
+
+A match describes the entry condition on the scan date. The return figures describe the historical test. Open the underlying run to inspect individual trades or export the table to CSV or Excel.
+
+## Positions and portfolio
+
+Tracking freezes a copy of the strategy. Editing its library version later leaves existing monitors unchanged. Record the actual date, fill price, quantity and fees when you buy, add shares, sell part of a position or close it.
+
+Portfolio uses **average cost** and recorded fees. It excludes paper trades and watch-only entries. Missing or stale prices can leave valuations unavailable. A closed position moves to **Archive & Journal**.
+
+## Updates and backups
+
+> [!TIP]
+> Before updating, close the running app and keep a separate copy of your existing database. Keep the old folder until you have checked your history.
+
+- **Upgrading from an older Windows installation** — If the old folder contains `backtesting_studio.db`, copy it beside the new `start.bat` before first launch. The launcher copies it into the local profile only if that profile has no database.
+- **Already using the local profile** — Updates reuse `%LOCALAPPDATA%\BacktestingStudio\LocalApp\backtesting_studio.db`. An existing profile takes precedence over a database beside the launcher.
+- **Create a backup** — Open **Settings → Backups**. The launcher keeps 14 daily snapshots. Manual backups and recovery copies are separate.
+- **Restore** — Select a backup, queue the restore and restart the app. You can cancel before restarting. To undo a restore, select the recovery copy made just before it and restart again.
+
+Backups cover the SQLite database. Keep separate copies of imported CSV files and exported reports.
+
+## Data sources
+
+| Source | Use | Requirements |
+|---|---|---|
+| Yahoo Finance via `yfinance` | Historical prices and monitoring | Internet access. Prices may be delayed and requests rate-limited |
+| Manual CSV | Reproducible tests using your own prices | Place files such as `data/manual_csv/INFY.NS.csv` in the project folder |
+| Synthetic demo | Explore the interface | Generated prices, excluded from Run history |
+
+Example CSV format with illustrative values
+
+```csv
+Date,Open,High,Low,Close,Volume
+2026-01-05,100,105,99,103,150000
+2026-01-06,104,107,101,102,175000
 ```
 
-Development with hot reload: run `uvicorn backend.main:app --reload --port 8000` and, in `frontend/`, `npm run dev`
-(http://localhost:3000, `/api` is proxied to port 8000).
+Include enough earlier bars for the longest indicator to warm up. For symbols with special characters, use the filename shown by the app. For example, `M&M.NS` maps to `M_M.NS.csv`.
 
-Tests: `python -m pytest tests -q`   Type check: `cd frontend && npm run lint`
+## Troubleshooting
 
-## Data
+| Symptom | What to do |
+|---|---|
+| Python or Node.js cannot be found | Check `python --version` and `node --version` in a new terminal. Reopen the launcher after installing dependencies. |
+| The browser did not open | Use the local address printed in the launcher window. The port can change if another app uses it. |
+| History looks empty after updating | Check the profile path above and preserve both databases. Copying a file beside the launcher cannot replace an existing profile. |
+| Some scan results are missing | Inspect failed companies and their error messages. If Yahoo limited requests, wait before retrying or supply CSV data. |
+| A signal looks old | Check the latest completed session, exchange holidays and whether the event was reconstructed. |
 
-- `yfinance`: free Yahoo Finance data. Convenient, not execution-grade; needs internet.
-- `csv`: put `Date,Open,High,Low,Close,Volume` files at `data/manual_csv/<SYMBOL>.csv`.
-- `synthetic_demo`: random prices for testing the interface only. Always shown with a yellow ribbon and never kept in Run history.
+## Research reference
 
-If a provider fails, the run fails with the reason. Nothing is substituted silently.
+<details>
+<summary>Simulation assumptions and limitations</summary>
 
-## How the simulation works
+The engine uses [backtesting.py](https://kernc.github.io/backtesting.py/).
 
-- Rules are evaluated after a bar closes; orders fill at the **next bar's open**. Indicators use only past bars.
+- Rules are evaluated after a bar closes; simulated market orders fill at the **next bar's open**. Indicators use only past bars.
 - Crossovers are events (true only on the crossing bar). Percentage rules need an explicit reference.
 - If an exit and an entry are true on the same bar, the exit wins. No pyramiding. Whole shares only.
 - Commission and slippage are per side. Stops and targets are checked against bar high/low; if both fall in one bar the stop is assumed first.
 - Indicator warm-up history before the start date is used for calculation only and excluded from results.
-- Reports (PDF, Excel, CSV, JSON, HTML) are generated from the stored result, so they always match the screen.
+- Reports are generated from stored results. Available formats vary by screen and include PDF, Excel, CSV, JSON and HTML.
 - Native `backtesting.py` statistics are shown unmodified; derived analytics are labelled separately.
 
-## Strategy builder and charts
+The app supports a single test or a 60/20/20 training, validation and test split. Annualised ratios assume 252 trading days and may be misleading for intraday bars. Intraday positions can remain open overnight.
+
+The simulation does not model tick-level execution, partial fills, liquidity, taxes, margin interest or margin calls. Portfolio tracking is separate from a multi-asset portfolio backtest. Parameter optimisation and walk-forward evaluation are unavailable.
+
+</details>
+
+<details>
+<summary>Strategy builder, charts and candlestick rules</summary>
+
+Use presets as editable starting points. Combine conditions with AND, OR and NOT, then review the plain-English rule preview.
 
 - 60 indicators, including VWAP (session VWAP on intraday bars, rolling N-bar VWAP on daily), ADX/DI, Supertrend, Donchian, Keltner, MFI, Aroon, Williams %R, HMA/DEMA/TEMA and more.
 - 20 one-click rule templates, "rising/falling for N bars" conditions, trailing stop and re-entry cooldown.
 - "Preview on chart" in the builder runs the rules once on the chosen data and marks every buy and sell, without saving anything.
 - Results > Equity curve > Price and trades: Candles / OHLC / Line, Buy and Sell markers at the exact fill bar and price, entry-to-exit lines (green win, red loss), indicator overlays, RSI/MACD-style panels, volume, and a jump-to-trade picker.
 
-## What is and is not built
-
-Built (Phase 1): asset search and data-quality panel, 5-step wizard, no-code builder with nested AND/OR/NOT rules and plain-English preview,
-22 presets, single and 60/20/20 train/validation/test evaluation, costs, sizing, stops, benchmark and buy-and-hold comparison,
-8 result tabs, cost-sensitivity table, unranked comparison, exports, saved research, tests.
-
-Not built yet: parameter optimisation (the endpoint returns 501), walk-forward, the Python plugin interface, portfolio and multi-asset mode,
-an indicator panel on the price chart, fractional shares, multi-user accounts.
-
-Honest limitations:
-
-- Storage uses stdlib `sqlite3` rather than SQLAlchemy, to keep the code flat.
-- The live Yahoo Finance path could not be exercised in the sandbox this was built in (no outbound access). Try it locally and check the data-quality panel.
-- Intraday bars are accepted, but annualised ratios assume 252 trading days and are not reliable for intraday data.
-- Tick-level execution, partial fills, liquidity, taxes, margin interest and margin calls are not modelled.
-
-
-## Candlestick patterns and bar sizes
-
 - **54 candlestick patterns** (single, two, three and five-candle: doji family, hammer, hanging man, shooting star, marubozu, engulfing, harami, piercing line, dark cloud, tweezers, kickers, morning/evening stars, abandoned baby, three white soldiers / black crows, three inside/outside, rising/falling three methods, inside/outside bar, NR7 and more). In the rule builder use **Add candlestick pattern...** or pick any `cdl_*` indicator and test it equals 1.
 - Every threshold is a percentage you can change per rule (`doji_pct`, `small_pct`, `long_pct`, `shadow_pct`, `tiny_pct`, `tol_pct`, `gap_pct`, `min_range_pct`) plus a trend filter (`trend_bars`, `trend_pct`; 0 switches it off) so a hammer only counts after, say, a 2% fall over 3 bars.
 - A pattern is flagged on the bar that *completes* it; the order fills at the next open. Candle measures (`candle_body_pct`, shadows, close location, up/down streaks) let you write your own percentage-based patterns.
 - Patterns are drawn as triangles on the chart candles. Presets: Bullish candlestick reversal, Engulfing long/short, Strong bullish candle momentum.
-- Bar sizes: 1m, 5m, 15m, 30m, 1h, daily, weekly, monthly. Yahoo only serves 1m for 7 days, 5m/15m/30m for 60 days and 1h for 730 days; the app says so instead of returning partial data. Intraday positions are not auto-closed at the session end.
 
-## Strategy library
+Supported bar sizes include 1m, 5m, 15m, 30m, 1h, daily, weekly and monthly. Provider history limits vary by interval.
 
-119 presets in three separate sections: **Indicator strategies** (60: trend following, momentum, mean reversion, breakout, volume, volatility), **Candlestick strategies** (53: reversal, continuation, pattern + indicator filter, percent-based candle rules, intraday) and **Rule templates** (6). Every preset is an editable template, not a recommendation.
+</details>
 
+<details>
+<summary>Monitoring, price freshness and exit rules</summary>
 
-## Top 100 scan (Top 100 Scan in the sidebar)
+The [monitor engine](backend/monitor_engine.py) uses the same compiled rules as the backtest. It replays bars from the recorded entry.
 
-For each of the Top 100 Nifty 500 companies, one after another: fresh prices are downloaded once, every preset and saved strategy is checked against the latest completed bar, and only the strategies whose **buy conditions are true today** (ACTIVE for that company) are backtested with the normal engine and settings. Each company x strategy result is saved as an ordinary backtest (open it from the results table), with progress, per-item error handling, resume after an interruption, ranking tables, filters and CSV / Excel export.
-
-- **Companies:** "Refresh from NSE and Yahoo" ranks the live Nifty 500 list by market cap and caches the top 100 for a week. Offline, it falls back to the editable `data/universe_top100.json`. Each run stores the list it used.
-- **Activation** is not a saved on/off switch: it is evaluated fresh at run time from the strategy's buy rules (long entry), so it always reflects today.
-- Runs are sequential (one company, one backtest at a time) and can take hours with all 119 presets. Each backtest keeps its full result but not the interactive native chart, to save disk.
-- A run that is interrupted (app closed) is marked interrupted; open it and press Resume. Finished backtests are never repeated.
-
-## Navigation
-
-The sidebar is grouped and collapsible: **Overview** (Dashboard), **Backtesting** (New backtest, Strategy library, Strategy builder, Backtest results, Run history, Compare runs), **Market Research** (Top 100 scan), **Strategy Monitoring** (Currently Using, Strategy Watchlist, Signal History, Notifications, Archive & Journal) and **Settings** (Preferences & Data, Help, Account).
-The group of the current page always stays open, other groups remember whether you collapsed them, the rail mode shows icons with tooltips, and on small screens the sidebar becomes a drawer. Badges show actionable signals (EXIT and ENTRY) and unread alerts. Every page has a breadcrumb and a one-line description. The New Backtest wizard and the "Start using strategy" form keep Previous, the step and Next / Run in a sticky bar at the bottom, and say why Next is disabled.
-
-## Currently Using Strategies (strategy monitoring)
-
-Follow a strategy you actually use, after backtesting it. **Research and monitoring only: the app never connects to a broker or places an order.**
-
-**Start using a strategy** from a backtest result, a saved backtest, the strategy library (preset or saved strategy), the strategy builder, a batch's today's signals, or the Top 100 scan results. The form fills in everything it already knows (rules, parameters, stops, bar size, costs, the latest price) and asks only for what happened in the market: a **real position**, a **paper trade**, or **watch only** (no position, alert me on an entry signal), the entry date and price, the quantity or amount, and optional stop-loss, target, trailing stop, holding limit, warning band and notes.
-The exact strategy is copied and frozen with a version hash, so editing the original later never changes a monitored position.
-
-**How the signal is computed** (`backend/monitor_engine.py`): deterministically, from the strategy's own rules and the prices, with the same compiled rules as the backtest (`strategy_compiler`) and the backtest engine's exit mechanics, replayed bar by bar from your actual entry:
 - stop-loss and target against each later bar's high / low (a gap through the level fills at the open; stop first if both are touched in one bar);
 - the trailing stop follows the best high (low for shorts) of completed bars since entry and never loosens;
 - exit rules on each completed bar's close, with the entry price and bars held, filling at the next open; AND / OR / NOT groups are kept exactly, and crossovers compare the previous and the current bar;
 - the maximum holding period closes at the next open.
-`tests/test_monitor.py` checks that, for the engine's own trades, the monitor finds the same exit reason, bar and price.
 
-Statuses: **HOLD** (no exit condition met), **EXIT** (the strategy's exit logic is met), **CAUTION** (price inside your warning band around the stop or target; not an exit), **ENTRY SIGNAL** / **WAIT** (watch only), **DATA UNAVAILABLE** (missing, stale or too-short data; never shown as HOLD or EXIT) and **CLOSED**.
-Only completed bars give a confirmed signal. A bar that is still forming (market open, or today's daily bar before 16:00 IST) gives a provisional signal only. On the entry day itself the stop and target are not checked against that day's high / low, because the order of prices within the day is unknown.
+The monitor skips entry-day high and low checks because the order of intraday prices is unknown. Forming bars are provisional. The [market calendar](backend/market_calendar.py) uses exchange hours, weekends and the [holiday file](data/market_holidays.json) to assess freshness.
 
-**Market data and refresh** (`backend/monitor_data.py`, `backend/market_calendar.py`): Yahoo Finance prices, delayed during the session and final after the close, never labelled live. One cached file per stock and bar size; each refresh downloads only the newest bars (about a week of overlap), once per stock even when several strategies use it, and downloads the whole history again if a dividend or split changed the adjusted prices. Calls are spaced and retried; when a download fails, cached prices are used and the data freshness decides whether a signal can be shown. NSE / BSE hours (09:15 to 15:30 IST), weekends and the trading holidays in `data/market_holidays.json` (2026 loaded; add 2027 when NSE publishes it) decide whether data is fresh, one session behind, or stale.
-Refresh happens when you press Refresh, automatically while the Currently Using page is open (during market hours, at the interval in Preferences, plus once after the close), and, if switched on in Preferences, in the background while the server process runs. Nothing runs while the server is stopped or asleep.
+The monitor shares cached prices across strategies for the same stock and interval. If a download fails, freshness checks determine whether the cache is usable. Background refresh requires a running server and the corresponding preference enabled.
 
-**Positions, exits and the journal:** add to a position or record a partial exit; "Close position" records your exit (date, price, quantity, reason, costs, whether you followed the signal). A closed position moves to **Archive & Journal**, which compares your exit date, price and return with the strategy's own first exit after your entry. Watched strategies can be archived and restored.
+</details>
 
-**Alerts:** an in-app notification centre (bell in the header) for confirmed exits, stop-loss and target hits, entry signals, the warning band and unavailable data, each event alerted once. `backend/notifications.py` delivers through a list of channels; an email or Telegram channel is one more class there, with its settings read from environment variables.
+<details>
+<summary>Development and automated tests</summary>
 
-**Database:** new tables `monitors`, `monitor_signals`, `monitor_transactions`, `notifications` and `preferences`, created automatically at start-up with `CREATE TABLE IF NOT EXISTS`. Existing data is not touched and no migration step is needed. No environment variables or keys are required.
+For development, run these commands from the repository root in an activated Python virtual environment. Use the normal launcher for local profile migration and scheduled restores.
 
-**Known limitations:** prices are delayed (Yahoo), so intraday monitoring is approximate; holidays are known for 2026 only; partial fills, taxes beyond the cost you enter, and corporate actions on your own holding (for example a split changing your quantity) are not modelled; there is one user and no login, as in the rest of the app.
+```bash
+python -m pip install -r requirements.txt -r requirements-dev.txt
+python -m pytest tests -q
+cd frontend
+npm ci
+npm run lint
+npm run build
+```
+
+For hot reload, run `python -m uvicorn backend.main:app --reload --port 8000` from the repository root and `npm run dev` from `frontend/` in a second terminal. Open [localhost:3000](http://localhost:3000). The frontend proxies API requests to port 8000.
+
+See the [Windows launcher workflow](.github/workflows/windows-local.yml) for automated startup and regression checks.
+
+</details>
