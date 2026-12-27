@@ -2,7 +2,8 @@ name: Windows local release checks
 on:
   workflow_dispatch:
   push:
-    branches: [finish/local-portfolio-recovery]
+    branches: [main, 'audit/**']
+  pull_request:
 permissions:
   contents: read
 jobs:
@@ -55,3 +56,16 @@ jobs:
           $env:STUDIO_DATA_DIR = Join-Path $env:RUNNER_TEMP "studio-test-db"
           New-Item -ItemType Directory -Force -Path $env:STUDIO_DATA_DIR | Out-Null
           .\.venv\Scripts\python.exe -m pytest tests -q
+  real-data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true    # depends on Yahoo Finance answering; read the log
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python -m scripts.real_data_check
