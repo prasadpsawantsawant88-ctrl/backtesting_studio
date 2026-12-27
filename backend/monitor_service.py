@@ -521,8 +521,11 @@ def _save_eval(m, ev):
               "return_pct": pos.get("return_pct"), "stop": pos.get("stop"), "target": pos.get("target"), "exit_event": ev.get("exit_event"), "provisional": ev.get("provisional"),
               "reconstructed": bool(ev.get("as_of") and bar < ev["as_of"])}
     _save_missed(m, ev.pop("missed", None))
-    database.monitor_signal_add(m["id"], bar, sig, bool(ev.get("confirmed")), ev.get("price"), ev.get("headline"), detail)
-    _alert(m, ev, bar)
+    # An exit found after the fact is filed under its own bar, so it carries the strategy's exit price, not today's price.
+    price = (ev.get("exit_event") or {}).get("price") if detail["reconstructed"] and sig == "EXIT" else None
+    price = price if price is not None else ev.get("price")
+    database.monitor_signal_add(m["id"], bar, sig, bool(ev.get("confirmed")), price, ev.get("headline"), detail)
+    _alert(m, {**ev, "price": price}, bar)
 
 
 def _save_missed(m, missed):

@@ -96,3 +96,14 @@ def test_closed_position_keeps_the_average_cost_of_shares_sold(monkeypatch):
     assert pos["open_quantity"] == 0
     assert pos["avg_entry_price"] == pytest.approx(14600 / 15, abs=1e-4)
     assert pos["realized_pnl"] == 75.0          # (400 - 6 - 6) + (-300 - 9 - 4)
+
+
+def test_a_missed_exit_is_recorded_at_its_own_price(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(database, "monitor_update", lambda *a, **k: None)
+    monkeypatch.setattr(database, "monitor_signal_add", lambda mid, bar, sig, conf, price, head, detail: seen.update(bar=bar, price=price))
+    monkeypatch.setattr(monitor_service, "_alert", lambda m, ev, bar: seen.update(alert=ev["price"]))
+    ev = {"signal": "EXIT", "confirmed": True, "as_of": "2026-12-24", "price": 1200.0, "headline": "x",
+          "exit_event": {"date": "2026-12-17", "price": 1096.69, "reason": "exit_rule"}}
+    monitor_service._save_eval({"id": "m", "kind": "position", "name": "n", "instrument": "i"}, ev)
+    assert seen == {"bar": "2026-12-17", "price": 1096.69, "alert": 1096.69}
