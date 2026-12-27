@@ -128,10 +128,18 @@ export default function Wizard() {
             <label className="flex items-center gap-2 text-base13 h-[31px]"><input type="checkbox" checked={live} onChange={e => setLive(e.target.checked)} />Also search Yahoo Finance (all listed companies)</label>
           </div>
           {found?.live_error && <Banner kind="warn">{found.live_error}</Banner>}
-          <div className="border border-line max-h-[300px] overflow-auto divide-y divide-line" role="listbox" aria-label="Assets">
+          <div className="border border-line max-h-[300px] overflow-auto divide-y divide-line" role="listbox" aria-label="Assets" onKeyDown={e => {
+            // One Tab stop for the whole list; arrow keys move inside it.
+            if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+            const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[role=option]'));
+            if (!items.length) return;
+            e.preventDefault();
+            const i = items.indexOf(document.activeElement as HTMLElement);
+            items[e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : Math.max(0, Math.min(items.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))].focus();
+          }}>
             {found == null ? <div className="p-3"><Skeleton h={20} /></div> : found.results.length === 0 ? <p className="p-4 text-body">No match in the built-in list. Any company works: type its Yahoo Finance symbol in 'Selected symbol' below (NSE stocks end in .NS, BSE in .BO, e.g. TATAMOTORS.NS).</p> :
-              found.results.map(a => (
-                <button key={a.symbol} role="option" aria-selected={asset?.symbol === a.symbol} onClick={() => pick(a)} className={`w-full text-left px-3 py-2 flex gap-3 items-center hover:bg-canvas ${asset?.symbol === a.symbol ? 'bg-nav-active' : ''}`}>
+              found.results.map((a, i) => (
+                <button key={a.symbol} tabIndex={(found.results.some(x => x.symbol === asset?.symbol) ? asset?.symbol === a.symbol : i === 0) ? 0 : -1} role="option" aria-selected={asset?.symbol === a.symbol} onClick={() => pick(a)} className={`w-full text-left px-3 py-2 flex gap-3 items-center hover:bg-canvas ${asset?.symbol === a.symbol ? 'bg-nav-active' : ''}`}>
                   <span className="flex-1 min-w-0 flex flex-col sm:flex-row sm:gap-3"><span className="font-semibold sm:w-[150px] sm:shrink-0 truncate">{a.symbol}</span><span className="sm:flex-1 truncate text-body">{a.name}</span></span>
                   <span className="text-chip text-muted shrink-0">{a.type}{a.exchange ? ` · ${a.exchange}` : ''}</span>{a.tradable === false && <Chip>Index, not directly tradable</Chip>}
                 </button>))}
