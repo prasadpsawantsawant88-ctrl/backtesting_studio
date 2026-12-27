@@ -20,7 +20,7 @@ export default function Dashboard() {
           <Section title="Recent backtests" right={<Link href="/saved/" className="text-base13 text-primary underline">All run history</Link>} />
           {runs == null ? <Skeleton h={120} /> : runs.length === 0 ? <Empty icon="results" text="No backtests yet. Run your first one to see results here." action={<Link href="/new/"><Button variant="primary">New backtest</Button></Link>} /> :
             <ul className="divide-y divide-line border-y border-line">{runs.slice(0, 8).map(r => (
-              <li key={r.id} className="flex items-center gap-3 h-[40px]"><span className="font-semibold truncate min-w-0" title={r.name}>{r.name}</span><span className="hidden sm:inline text-muted truncate">{r.instrument}</span><span className="flex-1" />
+              <li key={r.id} className="flex items-center gap-3 min-h-[40px] py-1"><span className="flex-1 min-w-0 flex flex-col sm:flex-row sm:gap-3" title={r.name}><span className="font-semibold truncate">{r.name}</span><span className="text-muted truncate">{r.instrument}</span></span>
                 {r.status !== 'done' && <Chip>{r.status}</Chip>}<span className="text-chip text-muted whitespace-nowrap">{dateOnly(r.created_at)}</span>
                 {r.status === 'done' && <Link className="text-primary underline text-base13" href={`/results/?id=${r.id}`}>Open</Link>}</li>))}</ul>}
         </>}

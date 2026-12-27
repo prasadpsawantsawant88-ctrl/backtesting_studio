@@ -46,8 +46,11 @@ function Rank({ title, rows, k, d = 2, suffix = '' }: { title: string; rows: Row
 function Results({ run }: { run: Run }) {
   const monitored = useMonitorIndex();
   const [data, setData] = useState<{ rows: Row[]; summary: Summary } | null>(null);
-  const [minTrades, setMinTrades] = useState(5);
-  const [flt, setFlt] = useState({ company: '', strategy: '', trades: '', status: 'all', cagrMin: '', sharpeMin: '', winMin: '', ddMax: '' });
+  // Filters are kept per run so that opening a result and coming back does not reset them.
+  const saved = () => { try { return JSON.parse(sessionStorage.getItem(`bs.scan.${run.id}`) || '{}'); } catch { return {}; } };
+  const [minTrades, setMinTrades] = useState<number>(() => saved().minTrades ?? 5);
+  const [flt, setFlt] = useState<Record<'company' | 'strategy' | 'trades' | 'status' | 'cagrMin' | 'sharpeMin' | 'winMin' | 'ddMax', string>>(() => ({ company: '', strategy: '', trades: '', status: 'all', cagrMin: '', sharpeMin: '', winMin: '', ddMax: '', ...saved().flt }));
+  useEffect(() => { try { sessionStorage.setItem(`bs.scan.${run.id}`, JSON.stringify({ minTrades, flt })); } catch {} }, [run.id, minTrades, flt]);
   const live = run.status === 'running' ? run.counts.backtests_ok : -1;
   useEffect(() => { api<{ rows: Row[]; summary: Summary }>(`/api/universe/runs/${run.id}/results?min_trades=${minTrades}`).then(setData).catch(() => setData(null)); }, [run.id, run.status, live, minTrades]);
   const rows = useMemo(() => (data?.rows ?? []).filter(r => {
