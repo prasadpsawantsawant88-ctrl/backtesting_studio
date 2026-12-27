@@ -263,7 +263,7 @@ def position_state(m, txs=None):
     """Open quantity, average entry price, realized P&L and costs from the position's own transactions."""
     txs = database.monitor_txs(m["id"]) if txs is None else txs
     side = -1 if m["direction"] == "short" else 1
-    qty = basis = realized = bought = entry_fees = unused_fees = exit_fees = 0.0
+    qty = basis = realized = bought = cost_sold = entry_fees = unused_fees = exit_fees = 0.0
     exits = []
     for t in txs:
         q, p, c = float(t["quantity"] or 0), float(t["price"]), float(t["costs"] or 0)
@@ -274,19 +274,23 @@ def position_state(m, txs=None):
             fee_share = unused_fees * min(q / qty, 1.0) if qty else 0.0      # each buy-side fee is charged once
             unused_fees -= fee_share
             realized += side * (p - avg) * q - c - fee_share
-            basis, qty, exit_fees = basis - avg * q, qty - q, exit_fees + c
+            basis, qty, exit_fees, cost_sold = basis - avg * q, qty - q, exit_fees + c, cost_sold + avg * q
             exits.append(t)
-    avg = basis / qty if qty > 1e-9 else float(m["entry_price"] or 0)
+    if qty > 1e-9:
+        avg = basis / qty
+    else:                                   # fully closed: average cost of the shares sold, not the first buy price
+        sold = sum(float(t["quantity"] or 0) for t in exits)
+        avg = cost_sold / sold if sold else float(m["entry_price"] or 0)
     return {"open_quantity": round(qty, 6), "avg_entry_price": round(avg, 4) if avg else None, "bought": bought, "realized_pnl": round(realized, 2) if exits else None,
-            "remaining_basis": round(basis, 6), "unallocated_fees": unused_fees, "entry_costs": round(entry_fees, 2), "exit_costs": round(exit_fees, 2), "exits": exits, "notional": bought == 0}
+            "remaining_basis": round(basis, 6), "cost_sold": round(cost_sold, 6), "unallocated_fees": unused_fees, "entry_costs": round(entry_fees, 2), "exit_costs": round(exit_fees, 2), "exits": exits, "notional": bought == 0}
 
 
 def _engine_cfg(m, pos=None):
     c = m["config"] or {}
     pos = pos or position_state(m)
     return {"strategy": m["strategy"], "instrument": m["instrument"], "kind": m["kind"], "direction": m["direction"], "entry_date": m["entry_date"],
-            "entry_price": pos["avg_entry_price"] or m["entry_price"], "quantity": pos["open_quantity"] if not pos["notional"] else None,
-            "costs": m["strategy"].get("costs"), **{k: c.get(k) for k in ("stop_loss_price", "target_price", "trailing_stop_pct", "max_holding_bars", "caution_pct")}}
+            "entry_price": pos["avg_entry_price"] or m["entry_price"], "first_entry_price": m["entry_price"], "quantity": pos["open_quantity"] if not pos["notional"] else None,
+            "costs": m["strategy"].get("costs"), "provider": c.get("provider"), **{k: c.get(k) for k in ("stop_loss_price", "target_price", "trailing_stop_pct", "max_holding_bars", "caution_pct")}}
 
 
 def update(mid, body):
@@ -338,6 +342,16 @@ def add_transaction(mid, body):
     return detail(mid, chart=False)
 
 
+def _check_holdings(mid, exit_date, quantity):
+    """A back-dated sale must not sell shares that were only bought later."""
+    held = 0.0
+    txs = database.monitor_txs(mid) + [{"kind": "exit", "date": exit_date, "quantity": quantity, "id": float("inf")}]
+    for t in sorted(txs, key=lambda t: (t["date"], t["id"])):
+        held += float(t["quantity"] or 0) * (-1 if t["kind"] == "exit" else 1)
+        if held < -1e-9:
+            raise ValueError(f"On {t['date']} this would sell more than was held at that time. Check the exit date and quantity.")
+
+
 def close(mid, body):
     """Record an exit you made at your broker (all of it, or part). Never places an order."""
     m = _get(mid)
@@ -359,6 +373,8 @@ def close(mid, body):
     elif q > open_q + 1e-9:
         raise ValueError(f"You can exit at most the open quantity ({open_q:g}).")
     ev = m.get("last_eval") or {}
+    if not pos["notional"]:
+        _check_holdings(mid, exit_date, q)
     followed = body.get("followed_signal")
     if followed in (None, ""):
         followed = ev.get("signal") == "EXIT"
@@ -370,11 +386,12 @@ def close(mid, body):
         exits = pos["exits"]
         tot_q = sum(float(t["quantity"] or 0) for t in exits)
         avg_exit = sum(float(t["price"]) * float(t["quantity"] or 0) for t in exits) / tot_q if tot_q else price
-        entry_p = float(m["entry_price"]) if pos["notional"] else (sum(float(t["price"]) * float(t["quantity"] or 0) for t in database.monitor_txs(mid) if t["kind"] in ("entry", "add")) / pos["bought"])
+        # Weighted average cost of the shares actually sold (an overall average of all buys is wrong after selling and buying again).
+        entry_p = float(m["entry_price"]) if pos["notional"] or not tot_q else pos["cost_sold"] / tot_q
         strat_exit = ev.get("exit_event")
         gross_ret = side * (avg_exit / entry_p - 1) * 100
-        net_ret = pos["realized_pnl"] / (entry_p * tot_q) * 100 if not pos["notional"] and tot_q and pos["realized_pnl"] is not None else None
-        journal = {"exit_date": exit_date, "exit_price": round(avg_exit, 4), "quantity": tot_q or None, "reason": (body.get("reason") or "Closed")[:200],
+        net_ret = pos["realized_pnl"] / pos["cost_sold"] * 100 if not pos["notional"] and tot_q and pos["realized_pnl"] is not None else None
+        journal = {"exit_date": exit_date, "entry_price": round(entry_p, 4), "exit_price": round(avg_exit, 4), "quantity": tot_q or None, "reason": (body.get("reason") or "Closed")[:200],
                    "followed_signal": bool(followed), "notes": body.get("notes") or None, "realized_pnl": pos["realized_pnl"] if not pos["notional"] else None,
                    "realized_return_pct": round(net_ret if net_ret is not None else gross_ret, 2), "gross_return_pct": round(gross_ret, 2),
                    "return_basis": "after costs" if net_ret is not None else "before costs (no quantity recorded)", "costs": round(pos["entry_costs"] + pos["exit_costs"], 2),
@@ -425,14 +442,16 @@ def _history_for(m, cache, offline=False, bench=False):
     tf = m["strategy"].get("timeframe") or "1d"
     sym = m["strategy"].get("benchmark") if bench else m["instrument"]
     c = m["config"] or {}
-    key = (sym, tf, c.get("provider", "yfinance"), c.get("adjusted", True), bench)
+    # Positions are compared with prices you actually paid, so they use prices NOT reduced for later dividends.
+    adjusted = c.get("adjusted", True) and m["kind"] == "watch"
+    key = (sym, tf, c.get("provider", "yfinance"), adjusted, bench)
     if key not in cache:
         start = _start_for(m)
         try:
             if offline and c.get("provider", "yfinance") == "yfinance":
-                cache[key] = _cached_only(sym, tf, start, c.get("adjusted", True))
+                cache[key] = _cached_only(sym, tf, start, adjusted)
             else:
-                cache[key] = monitor_data.history(sym, tf, start, c.get("provider", "yfinance"), c.get("adjusted", True))
+                cache[key] = monitor_data.history(sym, tf, start, c.get("provider", "yfinance"), adjusted)
         except DataError as exc:
             cache[key] = exc
     v = cache[key]
@@ -502,8 +521,11 @@ def _save_eval(m, ev):
               "return_pct": pos.get("return_pct"), "stop": pos.get("stop"), "target": pos.get("target"), "exit_event": ev.get("exit_event"), "provisional": ev.get("provisional"),
               "reconstructed": bool(ev.get("as_of") and bar < ev["as_of"])}
     _save_missed(m, ev.pop("missed", None))
-    database.monitor_signal_add(m["id"], bar, sig, bool(ev.get("confirmed")), ev.get("price"), ev.get("headline"), detail)
-    _alert(m, ev, bar)
+    # An exit found after the fact is filed under its own bar, so it carries the strategy's exit price, not today's price.
+    price = (ev.get("exit_event") or {}).get("price") if detail["reconstructed"] and sig == "EXIT" else None
+    price = price if price is not None else ev.get("price")
+    database.monitor_signal_add(m["id"], bar, sig, bool(ev.get("confirmed")), price, ev.get("headline"), detail)
+    _alert(m, {**ev, "price": price}, bar)
 
 
 def _save_missed(m, missed):
@@ -513,12 +535,15 @@ def _save_missed(m, missed):
         headline = f"ENTRY SIGNAL ({x['side'].upper()}) on the {x['bar_time'][:16]} close, reconstructed afterwards"
         detail = {"reconstructed": True, "side": x["side"], "indicators": [],
                   "reasons": ["The app did not check this bar at the time. Recalculated later from the prices then available."]}
+        if x.get("exit_bar_time"):
+            headline += f"; exit rule followed on {x['exit_bar_time'][:10]}"
+            detail["reasons"].append(f"This entry is no longer current: the exit rule was true on the {x['exit_bar_time'][:10]} close.")
         if database.monitor_signal_add(m["id"], x["bar_time"], "ENTRY", True, x["price"], headline, detail):
             added.append(x)
     if added:
         last = added[-1]
         notifications.notify(m["id"], "entry", f"{len(added)} missed entry signal(s) · {m['name']} on {m['instrument']}",
-                             f"Most recent on {last['bar_time'][:16]}. Check current prices before acting.", last["price"], last["bar_time"],
+                             f"Most recent on {last['bar_time'][:16]}." + (f" Its exit rule then fired on {last['exit_bar_time'][:10]}, so it is over." if last.get("exit_bar_time") else " Check current prices before acting."), last["price"], last["bar_time"],
                              f"{m['id']}|missed|{last['bar_time']}")
 
 
@@ -629,7 +654,7 @@ def journal():
         j = m.get("closed") or {}
         se = j.get("strategy_exit") or {}
         out.append({"id": m["id"], "name": m["name"], "instrument": m["instrument"], "kind": m["kind"], "kind_label": KINDS.get(m["kind"]), "direction": m["direction"], "status": m["status"],
-                    "entry_date": m["entry_date"], "entry_price": m["entry_price"], "exit_date": j.get("exit_date"), "exit_price": j.get("exit_price"), "quantity": j.get("quantity"),
+                    "entry_date": m["entry_date"], "entry_price": j.get("entry_price") or position_state(m)["avg_entry_price"] or m["entry_price"], "exit_date": j.get("exit_date"), "exit_price": j.get("exit_price"), "quantity": j.get("quantity"),
                     "realized_pnl": j.get("realized_pnl"), "realized_return_pct": j.get("realized_return_pct"), "days_held": j.get("days_held"), "reason": j.get("reason"),
                     "followed_signal": j.get("followed_signal"), "strategy_exit_date": se.get("date"), "strategy_exit_price": se.get("price"), "strategy_exit_reason": se.get("reason"),
                     "strategy_return_pct": se.get("return_pct"), "difference_pct": round(j["realized_return_pct"] - se["return_pct"], 2) if se.get("return_pct") is not None and j.get("realized_return_pct") is not None else None,

@@ -29,7 +29,7 @@ export default function Archive() {
           <DataTable caption="Closed and archived" rows={rows} rowKey={r => r.id} pageSizes={[25, 50, 100]}
             cols={[{ key: 'instrument', label: 'Stock' }, { key: 'name', label: 'Strategy', render: r => <Link className="text-primary underline" href={`/monitor/view/?id=${r.id}`}>{r.name}</Link> },
               { key: 'kind_label', label: 'Type', render: r => `${r.kind_label}${r.status === 'archived' ? ' · archived' : ''}` },
-              { key: 'entry_date', label: 'Entry', render: r => r.entry_date ? `${r.entry_date} @ ${px(r.entry_price)}` : '—' },
+              { key: 'entry_date', label: 'Entry (average)', render: r => r.entry_date ? `${r.entry_date} @ ${px(r.entry_price)}` : '—' },
               { key: 'exit_date', label: 'Your exit', render: r => r.exit_date ? `${r.exit_date} @ ${px(r.exit_price)}` : '—' },
               { key: 'strategy_exit_date', label: "Strategy's exit", render: r => r.strategy_exit_date ? `${r.strategy_exit_date} @ ${px(r.strategy_exit_price)} (${r.strategy_exit_reason})` : r.exit_date ? 'had not exited' : '—' },
               { key: 'realized_return_pct', label: 'Your return', align: 'right', render: r => <span className={signClass(r.realized_return_pct)}>{ret(r.realized_return_pct)}</span> },

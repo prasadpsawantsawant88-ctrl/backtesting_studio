@@ -21,7 +21,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import database, universe_service
+from . import database, market_calendar, universe_service
 from .backtest_engine import BacktestError, clean_bt_ohlc
 from .backtest_service import execute_backtest
 from .data_provider import DataError, load_history, warmup_start
@@ -130,7 +130,8 @@ def start(body):
     if not data.get("start"):
         raise ValueError("Choose a backtest start date.")
     include_today = bool(body.get("include_today"))
-    end = date.today() if (include_today or interval != "1d") else date.today() - timedelta(days=1)
+    # After 16:00 IST today's session is final and belongs in the scan.
+    end = date.today() if (include_today or interval != "1d") else market_calendar.last_completed_session("IN")
     data.update(provider=data.get("provider", "yfinance"), adjusted=data.get("adjusted", True), end=end.isoformat(), refresh=False)
     if pd.Timestamp(data["start"]) >= pd.Timestamp(data["end"]):
         raise ValueError("The start date must be before the end date.")
@@ -289,7 +290,7 @@ def _company(run, comp):
             continue
         bid, out_dir = uuid.uuid4().hex[:12], Path(tempfile.mkdtemp(prefix="uni_"))
         try:
-            result = execute_backtest({"strategy": _strategy_for(entry, comp["symbol"], base), "data": data, "evaluation": evaluation}, bid, out_dir)
+            result = execute_backtest({"strategy": _strategy_for(entry, comp["symbol"], base), "data": data, "evaluation": evaluation, "native_chart": False}, bid, out_dir)
             database.save_backtest(bid, f"{s['name']} - {comp['name']}", comp["symbol"], "done", result=result)
             s["windows"] = {r["label"]: _stats(r) for r in result["runs"]}
             s.update(status="done", id=bid)

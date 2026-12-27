@@ -247,6 +247,13 @@ def evaluate_monitor(cfg, history, benchmark=None, now=None):
                 "reasons": [f"The indicators need {warmup + 1} bars before they have values; only {g + 1} completed bars were loaded."]}
     if fresh["state"] == "delayed":
         out["notes"].append(fresh["note"])
+    paid = float(cfg.get("first_entry_price") or 0)
+    if kind != "watch" and e is not None and paid and cfg.get("provider") != "synthetic_demo":   # demo prices are random
+        lo, hi = float(history["Low"].iloc[e]), float(history["High"].iloc[e])
+        if not lo * 0.8 <= paid <= hi * 1.2:       # a split or bonus rescales past prices; comparing would fake a stop or a gain
+            why = (f"Your entry price {paid:,.2f} is far outside the {_ts(history.index[e])[:10]} range in the price history ({lo:,.2f} to {hi:,.2f}). "
+                   "This usually means a split or bonus issue since you bought, or a typing mistake. Check the entry date, price and quantity.")
+            return {**out, "signal": "DATA_UNAVAILABLE", "confirmed": False, "headline": "Your entry price does not match the price history", "reasons": [why]}
 
     if kind == "watch":
         return {**out, **_watch_signal(history, nodes, strat, g, forming, cfg.get("since"), warmup)}
@@ -272,7 +279,13 @@ def _watch_signal(history, nodes, strat, g, forming, since=None, warmup=0):
                 continue
             missed_side, _ = at(i)
             if missed_side:
-                res["missed"].append({"bar_time": _ts(history.index[i]), "side": missed_side, "price": _f(history["Close"].iloc[i])})
+                item = {"bar_time": _ts(history.index[i]), "side": missed_side, "price": _f(history["Close"].iloc[i])}
+                exit_node = nodes["exit_long" if missed_side == "long" else "exit_short"]
+                if exit_node is not None and exit_node.static is not None:      # say so if that entry is already over
+                    over = next((j for j in range(i + 1, g + 1) if evaluate(exit_node, j)), None)
+                    if over is not None:
+                        item["exit_bar_time"] = _ts(history.index[over])
+                res["missed"].append(item)
     if side:
         res.update(signal="ENTRY", confirmed=True, side=side, headline=f"ENTRY SIGNAL ({side.upper()}) on the {_ts(history.index[g])[:16]} close",
                    reasons=[f"The {side} entry rules are all satisfied on the last completed bar; the strategy would {'buy' if side == 'long' else 'sell short'} at the next open."])

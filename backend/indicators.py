@@ -306,7 +306,8 @@ def compute_indicator(df, name, params, benchmark=None):
             flow = tp * v
             pos = flow.where(tp.diff() > 0, 0.0).rolling(n).sum()
             neg = flow.where(tp.diff() < 0, 0.0).rolling(n).sum()
-            return 100 - 100 / (1 + pos / neg.replace(0, np.nan))
+            out = 100 - 100 / (1 + pos / neg.replace(0, np.nan))
+            return out.mask((neg == 0) & (pos > 0), 100.0)        # only rising days: MFI is 100, not missing
         mfv = ((c - l) - (h - c)) / (h - l).replace(0, np.nan) * v
         return mfv.rolling(n).sum() / v.rolling(n).sum()
     if name in ("adx", "plus_di", "minus_di"):
@@ -314,7 +315,7 @@ def compute_indicator(df, name, params, benchmark=None):
         return {"adx": adx, "plus_di": pdi, "minus_di": mdi}[name]
     if name in ("aroon_up", "aroon_down"):
         src, pick = (h, np.argmax) if name == "aroon_up" else (l, np.argmin)
-        return src.rolling(n + 1).apply(lambda a: 100.0 * pick(a) / n, raw=True)
+        return src.rolling(n + 1).apply(lambda a: 100.0 * (n - pick(a[::-1])) / n, raw=True)     # ties: the latest extreme
     if name == "supertrend":
         return _supertrend(df, n, float(_p(spec, "mult", 3.0)))
     if name == "trix":
@@ -551,8 +552,8 @@ def _more(df, name, params, benchmark):
     if name == "psar":
         return _psar(df, float(_p(spec, "step", 0.02)), float(_p(spec, "max_step", 0.2)))
     if name == "aroon_osc":
-        up = h.rolling(n + 1).apply(lambda a: 100.0 * np.argmax(a) / n, raw=True)
-        dn = l.rolling(n + 1).apply(lambda a: 100.0 * np.argmin(a) / n, raw=True)
+        up = h.rolling(n + 1).apply(lambda a: 100.0 * (n - np.argmax(a[::-1])) / n, raw=True)
+        dn = l.rolling(n + 1).apply(lambda a: 100.0 * (n - np.argmin(a[::-1])) / n, raw=True)
         return up - dn
     if name in ("vortex_plus", "vortex_minus"):
         vm = (h - l.shift(1)).abs() if name == "vortex_plus" else (l - h.shift(1)).abs()

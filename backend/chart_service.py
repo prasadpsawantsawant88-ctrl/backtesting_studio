@@ -2,10 +2,14 @@
 from pathlib import Path
 
 import numpy as np
+from bokeh.settings import settings as bokeh_settings
 
 from .indicators import CATALOG, PRICE_FIELDS, compute_indicator
 from .metrics_service import jsonable
 from .strategy_schema import walk_conditions
+
+# Put BokehJS inside the chart file. The default loads it from cdn.bokeh.org, which leaves a blank page offline.
+bokeh_settings.resources = "inline"
 
 
 def save_native_plot(bt, path):

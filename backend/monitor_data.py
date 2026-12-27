@@ -7,8 +7,6 @@ Calls to Yahoo Finance are spaced out and retried; when a download fails, the ca
 the error, and the freshness check then decides whether a signal can still be computed.
 """
 import json
-import threading
-import time
 from pathlib import Path
 
 import pandas as pd
@@ -18,11 +16,8 @@ from .backtest_engine import clean_bt_ohlc
 from .data_provider import DataError, YAHOO_LOOKBACK_DAYS, normalize_ohlcv
 
 CACHE = data_provider.CACHE_DIR / "monitor"
-MIN_GAP_S = 0.6               # space Yahoo calls out (rate limit)
 OVERLAP_DAYS = 7
 REVISION_TOL = 0.002          # 0.2% difference on an overlapping close = the adjusted history changed
-_lock = threading.Lock()
-_last_call = [0.0]
 
 
 def _paths(symbol, interval, adjusted):
@@ -31,17 +26,7 @@ def _paths(symbol, interval, adjusted):
 
 
 def _download(symbol, start, interval, adjusted):
-    with _lock:
-        wait = MIN_GAP_S - (time.monotonic() - _last_call[0])
-        if wait > 0:
-            time.sleep(wait)
-        try:
-            raw = data_provider._yfinance(symbol, start, None, interval, adjusted)      # retries twice inside
-        except DataError:
-            time.sleep(2.0)                                                        # one more try after a pause
-            raw = data_provider._yfinance(symbol, start, None, interval, adjusted)
-        finally:
-            _last_call[0] = time.monotonic()
+    raw = data_provider._yfinance(symbol, start, None, interval, adjusted)      # spaces and retries calls itself
     df, _ = normalize_ohlcv(raw)
     if df.empty:
         raise DataError(f"No usable rows for '{symbol}'.")

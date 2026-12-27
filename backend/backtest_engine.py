@@ -3,7 +3,9 @@
 Timing model (no look-ahead):
   * Indicators/rules are computed from completed bars only (see strategy_compiler.py).
   * A signal found on bar T is submitted at the end of bar T and filled at the OPEN of bar T+1.
-  * Slippage is passed to backtesting.py as `spread` (each fill is moved against you by that fraction).
+  * Every fill, entry AND exit, is moved against you by the slippage rate. backtesting.py's own `spread`
+    only adjusts entries, so StudioBroker below applies the same rate to exits.
+  * Percentage stops/targets are set from the actual fill price and are active on the fill bar itself.
   * Commission is charged by backtesting.py on entry and on exit.
 Stops/targets are checked by the engine against each bar's high/low; if both could have been
 hit in one bar, backtesting.py assumes the stop was hit first (the conservative choice).
@@ -11,7 +13,9 @@ hit in one bar, backtesting.py assumes the stop was hit first (the conservative 
 import math
 import numpy as np
 import pandas as pd
+from functools import partial
 from backtesting import Backtest, Strategy
+from backtesting.backtesting import _Broker      # private API: backtesting is pinned in requirements.txt
 
 from .strategy_compiler import compile_strategy, evaluate, CompileError
 
@@ -32,6 +36,43 @@ def clean_bt_ohlc(df):
     return out[["Open", "High", "Low", "Close", "Volume"]]
 
 
+class StudioBroker(_Broker):
+    """Two corrections to backtesting.py 0.6.6, both covered by tests/test_fills.py:
+    exits pay slippage too, and percentage stops/targets are measured from the fill, not the signal close."""
+
+    def __init__(self, *, risk=None, **kwargs):
+        super().__init__(**kwargs)
+        self._risk = risk or {}
+        self._seen = None
+
+    def next(self):
+        """With finalize_trades the library runs the last bar a second time, which would fill an order placed on
+        the final close at that same day's open. Instead: drop new orders and value open trades at the last close."""
+        i = len(self._data) - 1
+        if i != self._seen:
+            self._seen = i
+            return super().next()
+        for trade in list(self.trades):
+            self._close_trade(trade, self.last_price, i)
+        self.orders.clear()
+        self._equity[i] = self.equity
+
+    def _open_trade(self, price, size, sl, tp, time_index, tag):
+        side = 1 if size > 0 else -1
+        slp, tpp, tsp = (self._risk.get(k) for k in ("stop_loss_pct", "take_profit_pct", "trailing_stop_pct"))
+        if slp:
+            sl = price * (1 - side * slp / 100.0)
+        if tsp:                                   # until a later bar improves it, the trail starts at the fill
+            trail = price * (1 - side * tsp / 100.0)
+            sl = trail if sl is None else (max if side == 1 else min)(sl, trail)
+        if tpp:
+            tp = price * (1 + side * tpp / 100.0)
+        super()._open_trade(price, size, sl, tp, time_index, tag)
+
+    def _close_trade(self, trade, price, time_index):
+        super()._close_trade(trade, price * (1 - (1 if trade.size > 0 else -1) * self._spread), time_index)
+
+
 def make_strategy_class(strat, nodes, offset, counters):
     """Build the backtesting.py Strategy subclass. `offset` maps window bar -> full-history bar."""
     sizing, risk = strat["position_sizing"], strat["risk"]
@@ -42,7 +83,6 @@ def make_strategy_class(strat, nodes, offset, counters):
     class CompiledStrategy(Strategy):
         def init(self):
             self.reasons = {}          # window bar index -> why we asked to close
-            self.pending_anchor = False
 
         # --- sizing: returns a fraction (0,1), whole units (>=1), or None when nothing can be bought ---
         def _size(self, price):
@@ -68,6 +108,10 @@ def make_strategy_class(strat, nodes, offset, counters):
                 sl = price * (1 - side * risk["stop_loss_pct"] / 100.0)
             if risk.get("take_profit_pct"):
                 tp = price * (1 + side * risk["take_profit_pct"] / 100.0)
+            tsp = risk.get("trailing_stop_pct")
+            if tsp:      # the order must carry a stop, or backtesting.py would not check it on the fill bar
+                trail = price * (1 - side * tsp / 100.0)
+                sl = trail if sl is None else (max if side == 1 else min)(sl, trail)
             return sl, tp
 
         def next(self):
@@ -78,14 +122,6 @@ def make_strategy_class(strat, nodes, offset, counters):
             if self.position:
                 tr = self.trades[-1]
                 side = 1 if self.position.is_long else -1
-                # Re-anchor stop/target to the real fill price once, on the bar after the fill.
-                if self.pending_anchor:
-                    sl, tp = self._levels(tr.entry_price, side)
-                    if sl:
-                        tr.sl = sl
-                    if tp:
-                        tr.tp = tp
-                    self.pending_anchor = False
                 tsp = risk.get("trailing_stop_pct")
                 if tsp:      # the stop only ever moves in the trade's favour, using bars that are already complete
                     if side == 1:
@@ -136,7 +172,6 @@ def make_strategy_class(strat, nodes, offset, counters):
                 self.buy(size=size, sl=sl, tp=tp, tag=tag)
             else:
                 self.sell(size=size, sl=sl, tp=tp, tag=tag)
-            self.pending_anchor = bool(sl or tp)
 
     return CompiledStrategy
 
@@ -152,13 +187,15 @@ class BuyAndHold(Strategy):
             self.buy(size=0.9999)
 
 
-def _build_bt(bt_data, strategy_class, strat):
-    return Backtest(
+def _build_bt(bt_data, strategy_class, strat, risk=None):
+    bt = Backtest(
         bt_data, strategy_class, cash=strat["initial_capital"],
         spread=strat["costs"]["slippage_rate"], commission=strat["costs"]["commission_rate"],
         margin=1.0 / strat["leverage"], trade_on_close=False, hedging=False,
         exclusive_orders=True, finalize_trades=True,
     )
+    bt._broker = partial(StudioBroker, *bt._broker.args, risk=risk, **bt._broker.keywords)
+    return bt
 
 
 def enrich_trades(stats, bt_data, strat, reasons):
@@ -182,16 +219,17 @@ def enrich_trades(stats, bt_data, strat, reasons):
     for _, r in t.iterrows():
         sl, tp = r["SL"], r["TP"]
         long = r["Size"] > 0
+        fill = r["ExitPrice"] / (1 - (1 if long else -1) * spread)     # price before exit slippage
         why = reasons.get(int(r["ExitBar"]) - 1)
         if why is None:
-            if pd.notna(sl) and ((long and r["ExitPrice"] <= sl * (1 + 1e-9)) or (not long and r["ExitPrice"] >= sl * (1 - 1e-9))):
+            if pd.notna(sl) and ((long and fill <= sl * (1 + 1e-9)) or (not long and fill >= sl * (1 - 1e-9))):
                 why = "stop_loss"
                 tsp, slp = strat["risk"].get("trailing_stop_pct"), strat["risk"].get("stop_loss_pct")
                 if tsp:
                     initial = r["EntryPrice"] * (1 - (1 if long else -1) * slp / 100.0) if slp else None
                     if initial is None or abs(sl - initial) > 1e-9 * max(1.0, abs(initial)):
                         why = "trailing_stop"
-            elif pd.notna(tp) and ((long and r["ExitPrice"] >= tp * (1 - 1e-9)) or (not long and r["ExitPrice"] <= tp * (1 + 1e-9))):
+            elif pd.notna(tp) and ((long and fill >= tp * (1 - 1e-9)) or (not long and fill <= tp * (1 + 1e-9))):
                 why = "take_profit"
             else:
                 why = "open_at_end_closed_by_engine"
@@ -215,7 +253,7 @@ def run_window(strat, history, benchmark, start_idx, end_idx, label="run"):
     window = history.iloc[start_idx:end_idx].copy()
     counters = {"orders_submitted": 0, "conflicting_entry_signals": 0, "entry_blocked_by_exit_signal": 0, "skipped_insufficient_cash": 0}
     cls = make_strategy_class(strat, nodes, start_idx, counters)
-    bt = _build_bt(window, cls, strat)
+    bt = _build_bt(window, cls, strat, strat["risk"])
     try:
         stats = bt.run()
     except Exception as exc:
@@ -229,7 +267,7 @@ def run_window(strat, history, benchmark, start_idx, end_idx, label="run"):
         notes.append(f"Indicators need {nodes['warmup_bars']} bars of history; the first {nodes['warmup_bars'] - start_idx} bars of this window cannot produce signals.")
     unfilled = counters["orders_submitted"] - len(trades)
     if unfilled > 0:
-        notes.append(f"{unfilled} order(s) were submitted but not filled (insufficient cash at the next open, or the test ended first).")
+        notes.append(f"{unfilled} order(s) were submitted but not filled (the signal came on the final bar, so it would fill after the test ends, or there was not enough cash at the next open).")
     if counters["skipped_insufficient_cash"]:
         notes.append(f"{counters['skipped_insufficient_cash']} signal(s) skipped because the position size rounded to zero shares.")
     if counters["conflicting_entry_signals"]:
