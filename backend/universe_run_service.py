@@ -290,7 +290,7 @@ def _company(run, comp):
             continue
         bid, out_dir = uuid.uuid4().hex[:12], Path(tempfile.mkdtemp(prefix="uni_"))
         try:
-            result = execute_backtest({"strategy": _strategy_for(entry, comp["symbol"], base), "data": data, "evaluation": evaluation}, bid, out_dir)
+            result = execute_backtest({"strategy": _strategy_for(entry, comp["symbol"], base), "data": data, "evaluation": evaluation, "native_chart": False}, bid, out_dir)
             database.save_backtest(bid, f"{s['name']} - {comp['name']}", comp["symbol"], "done", result=result)
             s["windows"] = {r["label"]: _stats(r) for r in result["runs"]}
             s.update(status="done", id=bid)

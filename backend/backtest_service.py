@@ -71,7 +71,7 @@ def _cost_sensitivity(strat, history, benchmark, s_idx, e_idx, cancelled):
     return rows
 
 
-def _build_run(run, strat, history, benchmark, s_idx, e_idx, out_dir, eval_mode, quality, cancelled):
+def _build_run(run, strat, history, benchmark, s_idx, e_idx, out_dir, eval_mode, quality, cancelled, native_chart=True):
     stats, window, trades = run["stats"], run["data"], run["trades"]
     explain = attach_explanations(strat, history, benchmark, s_idx, e_idx, trades)
     native = native_stats_dict(stats)
@@ -80,7 +80,8 @@ def _build_run(run, strat, history, benchmark, s_idx, e_idx, out_dir, eval_mode,
     bh_eq = bh["_equity_curve"]["Equity"]
     bench = benchmark_compare(window, benchmark, strat["initial_capital"], eq.index)
     per = periodic_returns(eq, strat["initial_capital"])
-    html_path, html_note = save_native_plot(run["bt"], Path(out_dir) / f"native_{run['label']}.html")
+    html_path, html_note = save_native_plot(run["bt"], Path(out_dir) / f"native_{run['label']}.html") if native_chart else (
+        None, "The interactive native chart is not kept for Top 100 scan runs. Run it again from New backtest to see it.")
     notes = list(run["notes"]) + ([html_note] if html_note else [])
     tf = strat["timeframe"]
     if tf in ("1wk", "1mo"):
@@ -174,7 +175,8 @@ def execute_backtest(req, backtest_id, out_dir, progress=lambda p, m: None, canc
             raise BacktestError("Cancelled by the user.")
         progress(15 + int(75 * k / len(windows)), f"Running {label} window")
         run = run_window(strat, history, benchmark, a, b, label)
-        runs.append(_build_run(run, strat, history, benchmark, a, b, out_dir, eval_mode, quality, cancelled))
+        runs.append(_build_run(run, strat, history, benchmark, a, b, out_dir, eval_mode, quality, cancelled,
+                               req.get("native_chart", True)))
 
     progress(95, "Saving results")
     result = {

@@ -1,6 +1,7 @@
 """Regression tests for the December 2026 audit: stale caches, split-distorted positions, missed entries, journal returns."""
 from datetime import datetime
 
+import re
 import pandas as pd
 import pytest
 
@@ -73,3 +74,16 @@ def test_backdated_sale_cannot_sell_shares_bought_later(position):
     monitor_service.add_transaction(position, {"kind": "add", "date": "2026-03-02", "price": 120, "quantity": 50})
     with pytest.raises(ValueError, match="more than was held"):
         monitor_service.close(position, {"exit_date": "2026-02-02", "exit_price": 130, "quantity": 120})
+
+
+def test_native_chart_works_without_the_internet(tmp_path):
+    from backend.backtest_service import execute_backtest
+    from backend.strategy_presets import build_preset
+    strat = build_preset("sma_crossover", overrides={"instrument": "DEMO"})
+    req = {"strategy": strat, "data": {"provider": "synthetic_demo", "symbol": "DEMO", "start": "2020-01-01", "end": "2023-01-01"}}
+    run = execute_backtest(req, "offline", tmp_path)["runs"][0]
+    html = open(run["native_html_path"], encoding="utf-8").read()
+    assert not re.search(r'<(script|link)[^>]+(src|href)="https?://', html) and 'Bokeh' in html
+
+    skipped = execute_backtest({**req, "native_chart": False}, "nochart", tmp_path / "n")["runs"][0]
+    assert skipped["native_html_path"] is None
