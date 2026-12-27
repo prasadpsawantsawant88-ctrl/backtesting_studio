@@ -43,6 +43,19 @@ class StudioBroker(_Broker):
     def __init__(self, *, risk=None, **kwargs):
         super().__init__(**kwargs)
         self._risk = risk or {}
+        self._seen = None
+
+    def next(self):
+        """With finalize_trades the library runs the last bar a second time, which would fill an order placed on
+        the final close at that same day's open. Instead: drop new orders and value open trades at the last close."""
+        i = len(self._data) - 1
+        if i != self._seen:
+            self._seen = i
+            return super().next()
+        for trade in list(self.trades):
+            self._close_trade(trade, self.last_price, i)
+        self.orders.clear()
+        self._equity[i] = self.equity
 
     def _open_trade(self, price, size, sl, tp, time_index, tag):
         side = 1 if size > 0 else -1
@@ -254,7 +267,7 @@ def run_window(strat, history, benchmark, start_idx, end_idx, label="run"):
         notes.append(f"Indicators need {nodes['warmup_bars']} bars of history; the first {nodes['warmup_bars'] - start_idx} bars of this window cannot produce signals.")
     unfilled = counters["orders_submitted"] - len(trades)
     if unfilled > 0:
-        notes.append(f"{unfilled} order(s) were submitted but not filled (insufficient cash at the next open, or the test ended first).")
+        notes.append(f"{unfilled} order(s) were submitted but not filled (the signal came on the final bar, so it would fill after the test ends, or there was not enough cash at the next open).")
     if counters["skipped_insufficient_cash"]:
         notes.append(f"{counters['skipped_insufficient_cash']} signal(s) skipped because the position size rounded to zero shares.")
     if counters["conflicting_entry_signals"]:

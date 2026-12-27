@@ -98,3 +98,15 @@ def test_indicators_match_hand_calculations():
     assert compute_indicator(df, "ema", {"period": 3}).iloc[-1] == pytest.approx(12.0625)
     # Wilder RSI(2), alpha 0.5: gains 1,1,0,2 -> 1,1,.5,1.25 ; losses 0,0,1,0 -> 0,0,.5,.25 ; 100-100/(1+5)
     assert compute_indicator(df, "rsi", {"period": 2}).iloc[-1] == pytest.approx(100 - 100 / 6)
+
+
+def test_signal_on_the_final_close_does_not_fill_the_same_day():
+    # rule true only on the last bar, which opened far below its close
+    r = run_window(_strategy(comm=0.001), _frame([_flat(100)] * 4 + [[80, 101, 80, 101]]), None, 0, 5)
+    assert len(r["trades"]) == 0 and r["stats"]["Equity Final [$]"] == 100000
+
+
+def test_open_trade_is_valued_at_the_last_close_and_matches_the_equity():
+    r, t = _run(SIGNAL + [_flat(100), _flat(100), [90, 130, 90, 120]], _strategy())
+    assert t.ExitPrice == pytest.approx(120) and t.Status.startswith("Open")
+    assert r["stats"]["Equity Final [$]"] == pytest.approx(100000 + t.NetPnL)
