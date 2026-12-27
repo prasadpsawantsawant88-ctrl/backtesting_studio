@@ -48,5 +48,7 @@ def data_quality_report(df, meta, interval="1d", requested_start=None, requested
                                 if meta.get("price_convention", "").startswith("adjusted") else "Corporate actions are not adjusted by this app.")
     if n < 250 and interval == "1d":
         warnings.append(f"Only {n} daily observations: results will be statistically weak.")
+    if meta.get("stale_warning"):
+        warnings.insert(0, meta["stale_warning"])
     rep["warnings"] = warnings
     return rep

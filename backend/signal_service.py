@@ -8,7 +8,7 @@ from datetime import datetime
 
 import pandas as pd
 
-from . import database, job_manager
+from . import database, job_manager, market_calendar
 from .backtest_engine import clean_bt_ohlc
 from .data_provider import DataError, INTRADAY, MINUTES, YAHOO_LOOKBACK_DAYS, WARMUP_DAYS, load_history
 from .strategy_compiler import Compiler, evaluate
@@ -23,8 +23,8 @@ def _drop_unfinished(history, interval, include_today):
     today = now.normalize()
     if interval in INTRADAY:
         unfinished = last + pd.Timedelta(minutes=MINUTES[interval]) > now
-    elif interval == "1d":
-        unfinished = last.normalize() >= today and not include_today
+    elif interval == "1d":      # today's bar counts once it is final (16:00 IST), not only from tomorrow
+        unfinished = not include_today and not market_calendar.bar_is_complete("NSE.NS", "1d", last)
     elif interval == "1wk":
         unfinished = now < last.normalize() + pd.Timedelta(days=7) and now.weekday() < 5 and not include_today
     else:

@@ -7,11 +7,15 @@ Providers:
 """
 import json
 import re
-from datetime import datetime, timezone
+import threading
+import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+from . import market_calendar
 
 ROOT = Path(__file__).resolve().parent.parent
 CACHE_DIR = ROOT / "cache"
@@ -91,6 +95,33 @@ def _synthetic(symbol, start, end, interval):
     return pd.DataFrame({"Open": open_, "High": high, "Low": low, "Close": close, "Volume": vol}, index=idx)
 
 
+MIN_GAP_S, RETRY_WAITS = 0.6, (2.0, 6.0)        # spacing between Yahoo calls, and pauses before retrying
+_rate_lock, _last_call = threading.Lock(), [0.0]
+
+
+def _space_requests():
+    with _rate_lock:
+        wait = MIN_GAP_S - (time.monotonic() - _last_call[0])
+        if wait > 0:
+            time.sleep(wait)
+        _last_call[0] = time.monotonic()
+
+
+def cache_is_current(meta, symbol, end, interval, now=None):
+    """A cached download may be reused only while it cannot be missing a bar the caller asked for."""
+    now = now or market_calendar.now_ist()
+    try:
+        got = pd.Timestamp(meta["retrieved_at"]).tz_convert(market_calendar.IST).tz_localize(None).to_pydatetime()
+    except (KeyError, TypeError, ValueError):
+        return False
+    if end and pd.Timestamp(end).date() <= got.date():                 # `end` is exclusive: every bar asked for was already final
+        return True
+    if interval in INTRADAY:
+        return now - got < timedelta(minutes=15)
+    last = market_calendar.last_completed_session(market_calendar.market_for(symbol), now)
+    return got >= datetime.combine(last, market_calendar.FINAL_AFTER)  # downloaded after the latest session was final
+
+
 def _yfinance(symbol, start, end, interval, adjusted):
     try:
         import yfinance as yf
@@ -101,7 +132,11 @@ def _yfinance(symbol, start, end, interval, adjusted):
         raise DataError(f"Yahoo Finance only provides {interval} bars for the last {limit} days, so a start date of {start} is too early. "
                         f"Pick a start date after {(pd.Timestamp.now().normalize() - pd.Timedelta(days=limit - 1)).date()}, use a larger bar size, or load your own CSV.")
     last_err = None
-    for _ in range(2):
+    for attempt in range(len(RETRY_WAITS) + 1):
+        if attempt:       # back off; wait much longer when Yahoo says we are asking too often
+            limited = any(w in str(last_err).lower() for w in ("rate", "429", "too many"))
+            time.sleep(RETRY_WAITS[attempt - 1] * (8 if limited else 1))
+        _space_requests()
         try:
             raw = yf.download(symbol, start=start, end=end, interval=interval, auto_adjust=adjusted,
                               actions=False, progress=False, threads=False)
@@ -132,11 +167,14 @@ def load_history(symbol, start=None, end=None, interval="1d", provider="yfinance
     cache_csv, cache_meta = CACHE_DIR / f"{key}.csv", CACHE_DIR / f"{key}.json"
     cleaning = {"duplicates_removed": 0, "invalid_rows_removed": 0}
 
-    if provider != "synthetic_demo" and cache_csv.exists() and cache_meta.exists() and not refresh:
+    cached = None
+    if provider == "yfinance" and cache_csv.exists() and cache_meta.exists():     # a manual CSV is always re-read
         df = pd.read_csv(cache_csv, index_col=0, parse_dates=True)
         meta = json.loads(cache_meta.read_text())
         meta["from_cache"] = True
-        return df, meta
+        if not refresh and cache_is_current(meta, symbol, end, interval):
+            return df, meta
+        cached = (df, meta)
 
     if provider == "csv":
         path = MANUAL_DIR / f"{_safe(symbol)}.csv"
@@ -151,7 +189,14 @@ def load_history(symbol, start=None, end=None, interval="1d", provider="yfinance
         if end:
             df = df.loc[df.index < pd.Timestamp(end)]
     elif provider == "yfinance":
-        df, cleaning = normalize_ohlcv(_yfinance(symbol, start, end, interval, adjusted))
+        try:
+            df, cleaning = normalize_ohlcv(_yfinance(symbol, start, end, interval, adjusted))
+        except DataError as exc:
+            if cached is None or refresh:              # an explicit refresh must not quietly return old prices
+                raise
+            df, meta = cached
+            meta["stale_warning"] = f"The download failed, so prices saved on {meta.get('retrieved_at', '?')[:10]} were used. {str(exc)[:160]}"
+            return df, meta
     else:
         df, cleaning = normalize_ohlcv(_synthetic(symbol, start, end, interval))
 
@@ -164,7 +209,7 @@ def load_history(symbol, start=None, end=None, interval="1d", provider="yfinance
         "retrieved_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "synthetic": provider == "synthetic_demo", "from_cache": False, "cleaning": cleaning,
     }
-    if provider != "synthetic_demo":
+    if provider == "yfinance":
         df.to_csv(cache_csv, index_label="Date")
         cache_meta.write_text(json.dumps(meta))
     return df, meta

@@ -62,7 +62,7 @@ def _market_cap(symbol):
         return None
 
 
-def refresh_live(workers=8):
+def refresh_live(workers=4):
     """Blocking: download the constituents, read market caps, rank, cache. Returns the new snapshot, or the bundled one with a warning on failure."""
     _status.update(state="running", message="Downloading the Nifty 500 list", done=0, total=0)
     try:
@@ -71,6 +71,9 @@ def refresh_live(workers=8):
         with ThreadPoolExecutor(max_workers=workers) as ex:
             for c, cap in zip(comps, ex.map(lambda c: _tick(_market_cap(c["symbol"])), comps)):
                 c["market_cap"] = cap
+        for c in [c for c in comps if not c["market_cap"]]:        # one slower second pass for those Yahoo refused
+            time.sleep(0.5)
+            c["market_cap"] = _market_cap(c["symbol"])
         got = [c for c in comps if c["market_cap"]]
         if len(got) < 0.8 * len(comps):
             raise ValueError(f"Market caps were available for only {len(got)} of {len(comps)} companies.")

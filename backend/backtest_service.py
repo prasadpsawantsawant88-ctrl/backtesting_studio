@@ -9,6 +9,7 @@ import backtesting
 import numpy as np
 import pandas as pd
 
+from . import market_calendar
 from .backtest_engine import BacktestError, clean_bt_ohlc, run_buy_hold, run_window
 from .chart_service import indicator_layers, monthly_heatmap, price_series, save_native_plot
 from .data_provider import DataError, load_history, warmup_start
@@ -145,6 +146,10 @@ def _prepare(req, progress, force_single=False):
 
     quality = data_quality_report(raw, meta, interval, requested_start=fetch_start)
     history = clean_bt_ohlc(raw)
+    if provider == "yfinance" and market_calendar.market_for(strat["instrument"]):
+        if len(history) and not market_calendar.bar_is_complete(strat["instrument"], interval, history.index[-1]):
+            quality["warnings"].append(f"The bar of {str(history.index[-1])[:10]} was still forming and was left out.")
+            history = history.iloc[:-1]
     if end:
         history = history.loc[history.index <= pd.Timestamp(end) + timedelta(hours=23, minutes=59)]
     s_idx = int(history.index.searchsorted(pd.Timestamp(start))) if start else 0
