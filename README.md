@@ -65,9 +65,14 @@ Check the **bar date** before acting. A signal marked **Reconstructed** was foun
 
 A match describes the entry condition on the scan date. The return figures describe the historical test. Open the underlying run to inspect individual trades or export the table to CSV or Excel.
 
+> [!NOTE]
+> Runs saved before the December 2026 audit used older fill rules. Run them again before relying on their figures.
+
 ## Positions and portfolio
 
 Tracking freezes a copy of the strategy. Editing its library version later leaves existing monitors unchanged. Record the actual date, fill price, quantity and fees when you buy, add shares, sell part of a position or close it.
+
+Positions are compared with prices that are not reduced for later dividends. If your entry price no longer fits the price history (often after a split or bonus), the app shows DATA UNAVAILABLE so you can correct it.
 
 Portfolio uses **average cost** and recorded fees. It excludes paper trades and watch-only entries. Missing or stale prices can leave valuations unavailable. A closed position moves to **Archive & Journal**.
 
@@ -121,7 +126,9 @@ The engine uses [backtesting.py](https://kernc.github.io/backtesting.py/).
 - Rules are evaluated after a bar closes; simulated market orders fill at the **next bar's open**. Indicators use only past bars.
 - Crossovers are events (true only on the crossing bar). Percentage rules need an explicit reference.
 - If an exit and an entry are true on the same bar, the exit wins. No pyramiding. Whole shares only.
-- Commission and slippage are per side. Stops and targets are checked against bar high/low; if both fall in one bar the stop is assumed first.
+- Commission and slippage are per side and apply to exits as well as entries. Stops and targets are measured from the fill price and checked against bar high/low from the fill bar; if both fall in one bar the stop is assumed first.
+- A signal on the last bar is not filled. A position still open at the end is valued at the last close.
+- Formulas, accounting and limits are in [FINANCIAL_VALIDATION.md](FINANCIAL_VALIDATION.md); findings in [INDEPENDENT_AUDIT.md](INDEPENDENT_AUDIT.md).
 - Indicator warm-up history before the start date is used for calculation only and excluded from results.
 - Reports are generated from stored results. Available formats vary by screen and include PDF, Excel, CSV, JSON and HTML.
 - Native `backtesting.py` statistics are shown unmodified; derived analytics are labelled separately.

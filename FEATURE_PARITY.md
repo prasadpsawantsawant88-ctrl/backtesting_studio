@@ -1,40 +1,33 @@
 # Feature parity and navigation
 
-"App" is this repository on `frontend-integration`. "Sandbox" is `backtesting_studio_UIUX`. Based on reading the code and
-the browser checks in `CLAUDE_HANDOVER.md`; it is not a full audit of every control.
+"App" is this repository. "Sandbox" is `backtesting_studio_UIUX`, which uses sample data. Checked 27 December 2026 by
+reading the sandbox's file list and notes and using the app; not a control-by-control comparison.
 
-| Area | Sandbox | App | Status |
-|---|---|---|---|
-| Visual design, sidebar, phone drawer | Yes | Yes | Ported, browser checked |
-| Result tabs, drawdown drill-down, trade-to-net breakdown | Yes | Yes | Ported, browser checked |
-| Backtest engine, costs, next-open fills, exports | Sample data | Real | App only, automated tests |
-| Run history, compare runs | Yes | Yes | Comparability warnings not ported |
-| Labelled report headers, survivorship and evidence notes | Yes | Partial | Not ported |
-| Top 100 scan | Sample | Real | Minimum-trades filter and low-sample badge not ported |
-| Metric glossary tooltips | Yes | Not checked | Compare before porting |
-| Portfolio page and exposure by stock or strategy | Yes | No page | Positions live under Currently Using |
-| Tracked positions, partial exits, journal | Browser storage | SQLite | App, automated tests |
-| Watch list, signal history, alerts | Browser storage | SQLite | App, automated tests |
-| Missed entry signals | Yes | Yes | Built in the app this round |
-| Dashboard attention list | Partly | Yes | Built in the app |
-| Lot-level (FIFO) accounting | Not checked | No (average cost) | Needs owner decision |
-| Database backup | n/a | Daily, automatic | No restore screen |
+| Area | App | Note |
+|---|---|---|
+| Sidebar, phone drawer, light and dark | Yes | Browser checked |
+| New backtest, builder, library, results, run history, compare | Yes | Real engine |
+| Batch runs | Yes | |
+| Top 100 scan with filters and low-sample flag | Yes | Filters kept per scan |
+| Metric glossary | Yes | |
+| Portfolio with exposure by company or strategy | Yes | Average cost |
+| Tracked positions, partial exits, journal, watch list, signals, alerts | Yes | SQLite |
+| Missed signals after days away | Yes | Marked "Reconstructed" |
+| Backup and restore screen | Yes | Settings |
+| Favourites, resume list of unfinished setups | No | In sandbox only |
+| Lot-level (FIFO) accounting | No | Owner decision |
 
 ## Navigation
 
 | Group | Page | Route |
 |---|---|---|
-| Overview | Dashboard | `/` |
+| Overview | Dashboard, Portfolio | `/`, `/portfolio/` |
 | Backtesting | New backtest | `/new/` |
-| | Strategy library | `/library/` |
-| | Strategy builder | `/builder/` |
-| | Backtest results (batch runs at `/batch/`) | `/results/` |
-| | Run history | `/saved/` |
-| | Compare runs | `/compare/` |
+| | Strategy library, builder | `/library/`, `/builder/` |
+| | Backtest results (batch at `/batch/`) | `/results/` |
+| | Run history, Compare runs | `/saved/`, `/compare/` |
 | Market research | Top 100 scan | `/universe/` |
-| Strategy monitoring | Currently Using (plus `/monitor/new/`, `/monitor/view/`) | `/monitor/` |
-| | Strategy Watchlist | `/monitor/watchlist/` |
-| | Signal History | `/monitor/signals/` |
+| Strategy monitoring | Currently Using (`/monitor/new/`, `/monitor/view/`) | `/monitor/` |
+| | Watchlist, Signal History, Archive & Journal | `/monitor/watchlist/`, `/monitor/signals/`, `/monitor/archive/` |
 | | Notifications | `/notifications/` |
-| | Archive & Journal | `/monitor/archive/` |
 | Settings | Preferences & Data, Help, Account | `/settings/`, `/help/`, `/account/` |
