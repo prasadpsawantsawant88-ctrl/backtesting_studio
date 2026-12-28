@@ -1,8 +1,23 @@
 # Backtesting Studio
 
-Test trading rules on historical prices, scan Indian equities for entry signals and review tracked positions after the market closes. Backtesting Studio runs on your computer and opens in your browser.
+**“This strategy looks brilliant.”**  
+*“Did you include brokerage?”*
+
+Test trading ideas on historical prices, scan Indian equities and review your positions after the market closes. Run it locally on Windows, Mac or Linux.
 
 **[Download ZIP for Windows, Mac or Linux](https://github.com/prasadpsawantsawant88-ctrl/backtesting_studio/archive/refs/heads/main.zip)** · [Quick start](#quick-start) · [Daily review](#daily-review) · [Top 100 scan](#top-100-scan) · [Backups](#updates-and-backups) · [Troubleshooting](#troubleshooting)
+
+<p align="center">
+  <img src="docs/images/chocolate-coins.webp" width="236" alt="How are your finances? Me: stacks of gold coins, with a bite revealing they’re chocolate." />
+  <br />
+  <em>My portfolio has excellent liquidity. Especially in a Mumbai summer.</em>
+</p>
+
+### Three questions worth asking before dinner
+
+- **Would my idea have worked after costs?** Run a backtest and open the trade breakdown to see where the money went.
+- **Did anything change today?** Filter the [Top 100 scan](#top-100-scan) by **Today** to find rules that just started matching.
+- **What did I miss while I was away?** Open the [dashboard](#daily-review) and compare reconstructed signals with the latest completed session.
 
 > [!IMPORTANT]
 > The app has no broker connection and places no orders. A signal means a rule was met. A position appears in your records only when you enter it. Historical performance cannot predict future returns.
