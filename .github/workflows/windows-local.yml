@@ -1,4 +1,4 @@
-name: Windows local release checks
+name: Local release checks
 on:
   workflow_dispatch:
   push:
@@ -75,6 +75,57 @@ jobs:
           $env:STUDIO_DATA_DIR = Join-Path $env:RUNNER_TEMP "studio-test-db"
           New-Item -ItemType Directory -Force -Path $env:STUDIO_DATA_DIR | Out-Null
           .\.venv\Scripts\python.exe -m pytest tests -q
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: Studio Test
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Double-click launcher, repeat launch, repair and tests
+        working-directory: Studio Test
+        shell: bash
+        run: |
+          set -euo pipefail
+          url=http://127.0.0.1:8000
+          stop() { pkill -f "uvicorn backend.main:app" || true; pkill -f "launch.py" || true; sleep 3; }
+          trap 'stop; tail -n 40 first.log repair.log 2>/dev/null || true' EXIT
+          wait_ready() {
+            for _ in $(seq 300); do
+              curl -fs "$url/api/health" 2>/dev/null | grep -q backtesting-studio && return 0
+              kill -0 "$1" 2>/dev/null || { echo "Launcher exited before ready"; return 1; }
+              sleep 2
+            done
+            echo "Startup timeout"; return 1
+          }
+          # Run the file itself, as Finder does: fails if the executable bit is missing
+          ./start.command > first.log 2>&1 < /dev/null &
+          wait_ready $!
+          for p in / /monitor/ /portfolio/ /settings/ /universe/ /builder/ /results/; do
+            curl -fs "$url$p" | grep -q "_next/" || { echo "Bad route $p"; exit 1; }
+          done
+          ./start.command < /dev/null | tee repeat.log
+          grep -q "already running" repeat.log
+          stop
+          # A half-upgraded pip must be repaired by the launcher itself
+          echo "# damaged on purpose" > .venv/lib/python*/site-packages/pip/_internal/cli/spinners.py
+          rm .venv/.requirements-hash
+          ./start.command > repair.log 2>&1 < /dev/null &
+          wait_ready $!
+          grep -q "Rebuilding the Python environment" repair.log
+          stop
+          .venv/bin/python -m pip install -r requirements-dev.txt
+          STUDIO_DATA_DIR="$RUNNER_TEMP/studio-test-db" .venv/bin/python -m pytest tests -q
   real-data:
     runs-on: ubuntu-latest
     timeout-minutes: 15

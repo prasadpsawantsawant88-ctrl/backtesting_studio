@@ -19,7 +19,13 @@ On subsequent visits, double-click `start.bat` again. The launcher reuses the in
 <details>
 <summary>macOS and Linux</summary>
 
-Install Python 3.11+ and Node.js LTS. On macOS, open `start.command`. On either platform, open a terminal in the extracted project folder and run `bash start.sh`. If needed on macOS, run `chmod +x start.command start.sh` to enable double-click launch.
+1. Install [Python 3.11 or newer](https://www.python.org/downloads/) and [Node.js LTS](https://nodejs.org/). The Python that ships with macOS is usually too old.
+2. Download the ZIP, unzip it, and on macOS double-click `start.command`. Keep the Terminal window open while you use the app.
+3. The first time, macOS may block the file because it was downloaded. Open **System Settings > Privacy & Security** and choose **Open Anyway** (older macOS: right-click the file, then **Open**).
+
+If double-clicking does nothing, open Terminal, type `cd ` (with a space), drag the project folder into the window, press Return, then run `bash start.sh`. Linux users run the same command.
+
+Your database is kept in `~/.local/share/BacktestingStudio/LocalApp`, outside the project folder, so replacing the folder with a newer download keeps it. Do not copy `.venv` or `frontend/node_modules` between a Windows PC and a Mac.
 
 </details>
 
