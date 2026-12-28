@@ -343,6 +343,7 @@ def _scan_company(run, comp, cfg, base, data, interval, pool):
     bar = str(history.index[-1])[:10]
     comp["scan"] = {"bar_date": bar, "last_close": round(float(history["Close"].iloc[-1]), 2), "checked": len(entries), "invalid": invalid, "active": len(active), "errors": sum(r["signal"] == "error" for r in rows)}
     comp["strategies"] = [{"name": r["name"], "preset": pool[r["id"]]["preset"], "saved_id": pool[r["id"]]["saved_id"], "section": r["section"], "status": "queued", "error": None, "id": None,
+                           "active_since": r.get("active_since"), "limited_history": r.get("limited_history"),
                            "activation": f"ACTIVE: buy conditions true on the {bar} close", "reason": r["summary"], "windows": {}} for r in active]
     comp["status"] = "queued" if active else "no_active"
     _log(run, f"{comp['name']}: {len(entries)} strategies checked, {len(active)} active")
@@ -363,6 +364,7 @@ def result_rows(run):
         for s in c["strategies"]:
             h = _headline(s.get("windows") or {}, mode)
             rows.append({"company": c["name"], "symbol": c["symbol"], "rank": c["rank"], "sector": c.get("sector"), "strategy": s["name"], "section": s["section"], "status": s["status"],
+                         "active_since": s.get("active_since"), "limited_history": s.get("limited_history"),
                          "activation": s["activation"], "error": s.get("error"), "backtest_id": s.get("id"), "bar_date": (c.get("scan") or {}).get("bar_date"),
                          **{k: _num(h.get(k)) if k not in ("start", "end") else h.get(k) for k in ("start", "end", "total_return_pct", "cagr_pct", "win_rate_pct", "n_trades", "max_drawdown_pct", "sharpe",
                                                                                                     "sortino", "profit_factor", "calmar", "avg_winner_pct", "avg_loser_pct", "avg_winner_inr", "avg_loser_inr",
@@ -402,6 +404,7 @@ def export_frames(run, min_trades=5):
              "profit_factor": "Profit factor", "calmar": "Calmar", "avg_winner_pct": "Avg winner %", "avg_loser_pct": "Avg loser %", "avg_winner_inr": "Avg profit per winning trade", "avg_loser_inr": "Avg loss per losing trade",
              "avg_trade_pct": "Avg trade %", "exposure_pct": "Time in market %", "buy_hold_pct": "Buy & hold %", "final_equity": "Final equity", "company": "Company", "symbol": "Symbol", "rank": "Company rank",
              "sector": "Sector", "strategy": "Strategy", "section": "Strategy type", "status": "Status", "activation": "Activation at run time", "error": "Error", "backtest_id": "Backtest ID",
+             "active_since": "Entry rules true since (observed)", "limited_history": "Active from first available bar",
              "bar_date": "Signal bar", "start": "Backtest start", "end": "Backtest end"}
     results = pd.DataFrame(rows).rename(columns=names)
     results["Scan ID"] = run["id"]

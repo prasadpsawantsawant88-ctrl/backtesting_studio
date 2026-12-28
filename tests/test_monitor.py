@@ -163,6 +163,25 @@ def test_short_position_returns_and_stop():
     assert ev["exit_event"]["reason"] == "stop_loss" and ev["exit_event"]["price"] == 105.0
 
 
+def test_entry_dates_never_use_future_bars():
+    from backend.strategy_compiler import Node, match_dates
+    df = frame([100.] * 22)
+    node = Node(np.array([True] * 18 + [False, True, True, False]), None)
+    assert match_dates(node, df.index, 18)["limited_history"]
+    assert match_dates(node, df.index, 19)["last_met"] == str(df.index[19])[:10]
+    assert match_dates(node, df.index, 21)["active_since"] == str(df.index[19])[:10]
+    assert match_dates(node, df.index, 21)["last_met"] == str(df.index[20])[:10]
+
+
+def test_monitor_individual_rule_dates():
+    df = frame([100.] * 25 + [110., 115., 104.])
+    rules = G("AND", C("close", "gt", 108), C("close", "gt", 200))
+    ev = evaluate_monitor(cfg(S(entry=rules), None, df, kind="watch"), df, now=after(df))
+    first, second = ev["rules"]["entry"]
+    assert first["last_met"] == str(df.index[-2])[:10]
+    assert second["last_met"] is None
+
+
 def test_watch_mode_entry_wait_and_exit_wins_a_tie():
     df = frame(list(np.linspace(100, 110, 30)))
     ev = evaluate_monitor(cfg(S(entry=G("AND", C("close", "gt", 109))), None, df, kind="watch"), df, now=after(df))

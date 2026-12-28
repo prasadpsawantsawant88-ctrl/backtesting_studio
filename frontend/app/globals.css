@@ -124,3 +124,20 @@ select.studio-field {
 
 /* A grid with no column template sizes its track to the widest child, which pushes wide tables and tab strips off the page. */
 main .grid:not([class*="grid-cols"]) { grid-template-columns: minmax(0, 1fr); }
+
+.scan-back {
+  display:inline-flex; justify-self:start; align-items:center; gap:.6rem;
+  min-height:44px; padding:.55rem 1rem; background:var(--surface);
+  border:1px solid var(--border); border-radius:10px; color:var(--primary);
+  font-weight:600; text-decoration:none;
+}
+.scan-back:hover {border-color:var(--primary); background:var(--canvas)}
+.scan-back span {font-size:1.2em; line-height:1}
+.entry-age {
+  display:inline-flex; align-items:center; padding:.16rem .56rem;
+  border-radius:999px; font-size:.8rem; font-weight:600; white-space:nowrap;
+  background:color-mix(in srgb,currentColor 8%,var(--surface));
+}
+.entry-age[data-age="new"] {background:var(--primary); color:var(--on-primary)}
+.entry-age[data-age="recent"] {color:var(--primary)}
+.entry-age[data-age="older"] {color:var(--muted)}

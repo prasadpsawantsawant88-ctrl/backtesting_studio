@@ -122,6 +122,21 @@ class Compiler:
         return Node(None, fn)
 
 
+def match_dates(node, index, through):
+    """Latest true bar and first observed bar of that streak, never past the snapshot."""
+    if node is None or node.static is None or through < 0:
+        return {}
+    values = node.static[:through + 1]
+    hits = np.flatnonzero(values)
+    if not hits.size:
+        return {"last_met": None, "active_since": None, "limited_history": False}
+    end = int(hits[-1])
+    earlier = np.flatnonzero(~values[:end])
+    start = int(earlier[-1]) + 1 if earlier.size else 0
+    return {"last_met": str(index[end])[:10], "active_since": str(index[start])[:10],
+            "limited_history": start == 0}
+
+
 def evaluate(node, i, state=None):
     if node is None:
         return False

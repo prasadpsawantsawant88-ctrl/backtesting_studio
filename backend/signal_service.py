@@ -11,7 +11,7 @@ import pandas as pd
 from . import database, job_manager, market_calendar
 from .backtest_engine import clean_bt_ohlc
 from .data_provider import DataError, INTRADAY, MINUTES, YAHOO_LOOKBACK_DAYS, WARMUP_DAYS, load_history
-from .strategy_compiler import Compiler, evaluate
+from .strategy_compiler import match_dates, Compiler, evaluate
 from .trade_explainer import _explain_group, _joined
 
 
@@ -48,11 +48,13 @@ def scan_rows(history, benchmark, entries):
             sides = [("long", s["entry_rules"])] + ([("short", s.get("short_entry_rules"))] if s["mode"] == "long_short" and s.get("short_entry_rules") else [])
             risk = s["risk"]
             for side, group in sides:
-                hit = evaluate(comp.group(group), g, None)
+                node = comp.group(group)
+                hit = evaluate(node, g, None)
                 items = _explain_group(comp, group, g, None)
                 if hit or side == "long":
                     row["items"] = [{"text": i["text"], "values": i["values"], "met": i["met"], "worked": i["worked"] if hit else []} for i in items]
                 if hit:
+                    row.update(match_dates(node, history.index, g))
                     sgn = 1 if side == "long" else -1
                     row.update(signal=side, summary=f"Entry rules are true on the {str(history.index[g])[:10]} close: {_joined(items)}.")
                     if risk.get("stop_loss_pct"):

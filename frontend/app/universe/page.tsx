@@ -16,7 +16,24 @@ interface RunCompany { rank: number; symbol: string; name: string; status: strin
 interface Counts { companies_total: number; companies_done: number; companies_ok: number; companies_no_active: number; companies_failed: number; active_found: number; backtests_ok: number; backtests_failed: number; backtests_skipped: number }
 interface Run { id: string; status: string; message: string; created_at: string; elapsed_s: number; counts: Counts; companies: RunCompany[]; log: string[]; notes: string[]; universe: { source: string; as_of: string; warning: string | null } | null;
   current: { company: string | null; strategy: string | null; active: number; done: number }; config: { data: { start: string; end: string }; evaluation: { mode: string } } }
-interface Row { company: string; symbol: string; strategy: string; section: string; status: string; activation: string; error: string | null; backtest_id: string | null; start: string | null; end: string | null; total_return_pct: number | null; cagr_pct: number | null;
+function indiaDay() {
+  return new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
+}
+function age(r: Row, today: string) {
+  if (!r.active_since || r.limited_history) return -1;
+  return (Date.parse(today) - Date.parse(r.active_since)) / 86400000;
+}
+function EntryTiming({ row, today }: { row: Row; today: string }) {
+  const days = age(row, today);
+  const label = row.limited_history ? 'Already active' : days === 0 ? 'Today' : days === 1 ? 'Yesterday'
+    : days >= 2 && days < 7 ? 'Last 7 days' : days >= 7 ? 'Earlier' : 'Date unavailable';
+  return <div className="grid justify-items-start gap-1" title={row.activation}>
+    <span className="entry-age" data-age={days === 0 ? 'new' : days > 0 && days < 7 ? 'recent' : 'older'}>{label}</span>
+    <span className="text-chip text-muted num">{row.active_since ?
+      (row.limited_history ? 'By ' : '') + row.active_since : 'Re-run scan for dates'}</span>
+  </div>;
+}
+interface Row { active_since?: string | null; limited_history?: boolean; bar_date?: string; company: string; symbol: string; strategy: string; section: string; status: string; activation: string; error: string | null; backtest_id: string | null; start: string | null; end: string | null; total_return_pct: number | null; cagr_pct: number | null;
   win_rate_pct: number | null; n_trades: number | null; max_drawdown_pct: number | null; sharpe: number | null; profit_factor: number | null; avg_winner_inr: number | null; avg_loser_inr: number | null; [k: string]: any }
 interface CmpRow { strategy: string; section: string; companies: number; median_cagr_pct: number | null; median_sharpe: number | null; median_profit_factor: number | null; median_max_drawdown_pct: number | null; median_win_rate_pct: number | null; pct_companies_profitable: number }
 interface Summary { counts: Counts; min_trades: number; ranked_rows: number; best_strategy: CmpRow | null; strategy_comparison: CmpRow[]; rank_cagr: Row[]; rank_sharpe: Row[]; rank_profit_factor: Row[]; rank_max_drawdown: Row[];
@@ -49,17 +66,25 @@ function Results({ run }: { run: Run }) {
   // Filters are kept per run so that opening a result and coming back does not reset them.
   const saved = () => { try { return JSON.parse(sessionStorage.getItem(`bs.scan.${run.id}`) || '{}'); } catch { return {}; } };
   const [minTrades, setMinTrades] = useState<number>(() => saved().minTrades ?? 5);
-  const [flt, setFlt] = useState<Record<'company' | 'strategy' | 'trades' | 'status' | 'cagrMin' | 'sharpeMin' | 'winMin' | 'ddMax', string>>(() => ({ company: '', strategy: '', trades: '', status: 'all', cagrMin: '', sharpeMin: '', winMin: '', ddMax: '', ...saved().flt }));
+  const [flt, setFlt] = useState<Record<'timing' | 'company' | 'strategy' | 'trades' | 'status' | 'cagrMin' | 'sharpeMin' | 'winMin' | 'ddMax', string>>(() => ({ timing: 'all', company: '', strategy: '', trades: '', status: 'all', cagrMin: '', sharpeMin: '', winMin: '', ddMax: '', ...saved().flt }));
   useEffect(() => { try { sessionStorage.setItem(`bs.scan.${run.id}`, JSON.stringify({ minTrades, flt })); } catch {} }, [run.id, minTrades, flt]);
   const live = run.status === 'running' ? run.counts.backtests_ok : -1;
   useEffect(() => { api<{ rows: Row[]; summary: Summary }>(`/api/universe/runs/${run.id}/results?min_trades=${minTrades}`).then(setData).catch(() => setData(null)); }, [run.id, run.status, live, minTrades]);
+  const [today, setToday] = useState(indiaDay);
+  useEffect(() => {
+    const timer = setInterval(() => setToday(indiaDay()), 60000);
+    return () => clearInterval(timer);
+  }, []);
   const rows = useMemo(() => (data?.rows ?? []).filter(r => {
     const num = (s: string) => (s.trim() === '' ? null : +s);
     const cagr = num(flt.cagrMin), sh = num(flt.sharpeMin), win = num(flt.winMin), dd = num(flt.ddMax);
+    const days = age(r, today);
+    if (flt.timing === 'today' && days !== 0 || flt.timing === 'yesterday' && days !== 1 ||
+        flt.timing === 'week' && !(days >= 0 && days < 7)) return false;
     return (!flt.trades || (r.n_trades != null && r.n_trades >= Number(flt.trades))) && (!flt.company || (r.company + ' ' + r.symbol).toLowerCase().includes(flt.company.toLowerCase())) && (!flt.strategy || r.strategy.toLowerCase().includes(flt.strategy.toLowerCase()))
       && (flt.status === 'all' || r.status === flt.status) && (cagr == null || (r.cagr_pct ?? -1e9) >= cagr) && (sh == null || (r.sharpe ?? -1e9) >= sh)
       && (win == null || (r.win_rate_pct ?? -1e9) >= win) && (dd == null || Math.abs(r.max_drawdown_pct ?? 1e9) <= dd);
-  }), [data, flt]);
+  }), [data, flt, today]);
   if (!data) return null;
   const s = data.summary; const c = s.counts;
   const setF = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setFlt(x => ({ ...x, [k]: e.target.value }));
@@ -93,6 +118,10 @@ function Results({ run }: { run: Run }) {
         <div className="grid gap-2 grid-cols-2 md:grid-cols-4 xl:grid-cols-7">
           <Field label="Company"><Input value={flt.company} onChange={setF('company')} placeholder="name or symbol" /></Field>
           <Field label="Strategy"><Input value={flt.strategy} onChange={setF('strategy')} placeholder="name" /></Field>
+          <Field label="Entry rules first met"><Select value={flt.timing} onChange={setF('timing')}>
+            <option value="all">Any date</option><option value="today">Today</option>
+            <option value="yesterday">Yesterday</option><option value="week">Last 7 days</option>
+          </Select></Field>
           <Field label="Status"><Select value={flt.status} onChange={setF('status')}><option value="all">All</option><option value="done">Done</option><option value="failed">Failed</option><option value="queued">Waiting</option></Select></Field>
           <Field label="Minimum trades in table"><Input type="number" min={0} placeholder="All" value={flt.trades} onChange={setF('trades')} /></Field>
           <Field label="CAGR at least %"><Input type="number" value={flt.cagrMin} onChange={setF('cagrMin')} /></Field>
@@ -101,6 +130,7 @@ function Results({ run }: { run: Run }) {
           <Field label="Max drawdown at most %"><Input type="number" value={flt.ddMax} onChange={setF('ddMax')} /></Field>
         </div>
         <div className="flex gap-3 flex-wrap items-center">
+          <p className="w-full text-chip text-body"><strong>Active since</strong> shows the start of the latest uninterrupted match through the scan bar, not a purchase. Dates use IST. Last 7 days includes today. Already active means the first available bar matched.</p>
           <p className="w-full text-chip text-muted">Exports include all rows. Fewer than five trades provide little evidence. Testing current constituents can miss delisted companies and overstate returns.</p>
           <a href={`/api/universe/runs/${run.id}/export?format=xlsx&min_trades=${minTrades}`}><Button variant="primary">Export Excel</Button></a>
           <a href={`/api/universe/runs/${run.id}/export?format=csv`}><Button>Export CSV</Button></a>
@@ -108,7 +138,8 @@ function Results({ run }: { run: Run }) {
         </div>
         <DataTable<Row> caption="All company and strategy results" rows={rows} rowKey={(r, i) => (r.backtest_id ?? '') + i} pageSizes={[25, 50, 100]} initialSort={{ key: 'sharpe', desc: true }} empty="No result matches the filters."
           cols={[{ key: 'company', label: 'Company', render: r => <span title={r.symbol}>{r.company}</span> }, { key: 'strategy', label: 'Strategy', render: r => r.backtest_id ? <Link className="text-primary underline" href={`/results/?id=${r.backtest_id}`}>{r.strategy}</Link> : r.strategy },
-            { key: 'status', label: 'Status', render: r => <span className={tone(r.status)} title={r.error ?? ''}>{STATUS[r.status] ?? r.status}</span> }, { key: 'activation', label: 'Activation', render: r => <span className="text-chip text-muted">{r.activation}</span> },
+            { key: 'status', label: 'Status', render: r => <span className={tone(r.status)} title={r.error ?? ''}>{STATUS[r.status] ?? r.status}</span> }, { key: 'active_since', label: 'Active since', sortValue: r => r.limited_history ? null : r.active_since ?? null, render: r => <EntryTiming row={r} today={today} /> },
+            { key: 'bar_date', label: 'Scan bar', render: r => <span className="text-chip text-muted">{r.bar_date ?? '—'}</span> },
             { key: 'start', label: 'From' }, { key: 'end', label: 'To' },
             { key: 'total_return_pct', label: 'Return %', align: 'right', render: r => f(r.total_return_pct) }, { key: 'cagr_pct', label: 'CAGR %', align: 'right', render: r => f(r.cagr_pct) },
             { key: 'win_rate_pct', label: 'Win %', align: 'right', render: r => f(r.win_rate_pct, 1) }, { key: 'n_trades', label: 'Trades', align: 'right', render: r => <span>{r.n_trades ?? 'n/a'}{r.n_trades!=null&&r.n_trades<5&&<span className="ml-2 text-warn font-semibold" title="Fewer than five trades. Historical percentages may be misleading.">Low sample</span>}</span> },
@@ -235,6 +266,6 @@ function Setup() {
 
 function Inner() {
   const id = useSearchParams().get('run');
-  return id ? <div className="grid gap-3"><Link className="text-primary underline" href="/universe/">← New run or previous runs</Link><Dashboard id={id} /></div> : <Setup />;
+  return id ? <div className="grid gap-3"><Link className="scan-back" href="/universe/"><span aria-hidden="true">←</span> Back to Top 100 scan</Link><Dashboard id={id} /></div> : <Setup />;
 }
 export default function Page() { return <Suspense fallback={<p className="text-muted p-4">Loading…</p>}><Inner /></Suspense>; }

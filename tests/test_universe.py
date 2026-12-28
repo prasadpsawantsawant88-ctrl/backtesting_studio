@@ -60,6 +60,7 @@ def test_only_active_strategies_run_and_failures_do_not_stop_the_batch(client, u
     assert r["counts"]["companies_total"] == 3 and r["counts"]["companies_done"] == 3 and r["counts"]["companies_failed"] == 1
     assert r["counts"]["backtests_ok"] == 2 and r["counts"]["active_found"] == 2
     res = U.result_rows(r)
+    assert all(row["active_since"] and row["limited_history"] for row in res)
     assert len(res) == 2 and res[0]["company"] == "Alpha Ltd" and res[0]["cagr_pct"] is not None and res[0]["start"] == "2020-01-01"
 
 
