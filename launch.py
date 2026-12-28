@@ -24,6 +24,8 @@ WEB = ROOT / "frontend"
 DB = ROOT / "backtesting_studio.db"
 BACKUPS = ROOT / "backups"
 PORTS = range(8000, 8011)
+# Pages removed from the app. Unzipping a new download over an old folder leaves them behind and breaks the build.
+RETIRED = ("app/universe/run/page.tsx",)
 KEEP_BACKUPS = 14
 REBUILD_ENV = 3    # exit code that asks start.bat to recreate .venv
 
@@ -62,7 +64,16 @@ def web_sources():
     return files + [WEB / n for n in names if (WEB / n).exists()]
 
 
+def set_aside_retired():
+    for name in RETIRED:
+        old = WEB / name
+        if old.is_file():
+            old.replace(old.with_name(old.name + ".old"))
+            print(f"Set aside a file left over from an older version: frontend/{name}")
+
+
 def build_web():
+    set_aside_retired()
     index, stamp, want = WEB / "out" / "index.html", WEB / "out" / ".build-hash", digest(web_sources())
     if index.exists() and read(stamp) == want:
         return
