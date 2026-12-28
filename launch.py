@@ -47,7 +47,7 @@ def install_packages():
     stamp, want = ROOT / ".venv" / ".requirements-hash", digest([ROOT / "requirements.txt"])
     if read(stamp) == want:
         return
-    if subprocess.call([sys.executable, "-m", "pip", "--version"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL):
+    if subprocess.call([sys.executable, "-m", "pip", "install", "--help"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL):
         print("The installer inside .venv is damaged.")
         sys.exit(REBUILD_ENV)
     print("Installing Python packages (first run, or the list changed)...")
