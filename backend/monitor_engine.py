@@ -22,7 +22,7 @@ import pandas as pd
 
 from . import market_calendar
 from .indicators import CATALOG, PRICE_FIELDS
-from .strategy_compiler import Compiler, CompileError, evaluate
+from .strategy_compiler import Compiler, CompileError, evaluate, match_dates
 from .strategy_schema import CROSS_OPS, COMPARE_OPS, walk_conditions
 from .trade_explainer import _explain_group, _short
 
@@ -237,8 +237,15 @@ def evaluate_monitor(cfg, history, benchmark=None, now=None):
                     "entry_logic": _logic_text(groups["entry_long"] if side == 1 or kind == "watch" else groups["entry_short"]),
                     "exit": _conditions(comp, exit_group, g, e, state_now, state_entry) if kind != "watch" else [],
                     "exit_logic": _logic_text(exit_group) if kind != "watch" else None}
+    def add_dates(key, group):
+        for row, (condition, _) in zip(out["rules"][key], walk_conditions(group)):
+            row.update(match_dates(comp.condition(condition), history.index, g))
+
+    if out["rules"]["entry"]:
+        add_dates("entry", groups["entry_long"] if side == 1 or kind == "watch" else groups["entry_short"])
     if kind == "watch" and strat.get("mode") == "long_short" and groups["entry_short"]:
         out["rules"]["short_entry"] = _conditions(comp, groups["entry_short"], g, None, None, None)
+        add_dates("short_entry", groups["entry_short"])
 
     if fresh["state"] == "stale":
         return {**out, "signal": "DATA_UNAVAILABLE", "confirmed": False, "headline": "Market data is stale", "reasons": [fresh["note"]]}

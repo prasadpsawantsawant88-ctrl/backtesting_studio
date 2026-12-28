@@ -104,12 +104,16 @@ export function ConditionList({ rows, logic, empty }: { rows: any[]; logic?: str
       {logic && <p className="text-chip text-muted">Logic: {logic}.</p>}
       <ul className="grid gap-2">
         {rows.map((r, i) => (
-          <li key={i} className="border border-line rounded-pill p-2 grid gap-1 min-w-0">
-            <div className="flex gap-2 items-start"><strong className={cx('text-[11.5px] mt-[1px] shrink-0', r.met ? 'text-gain' : 'text-muted')}>{r.met ? 'TRUE' : 'false'}</strong><span className="text-base13 text-body min-w-0 break-words">{r.text}</span></div>
+          <li key={i} className="border border-line rounded-xl p-4 grid gap-2 min-w-0">
+            <div className="flex gap-2 items-start"><strong className={cx('entry-age shrink-0', r.met ? 'text-gain' : 'text-muted')}>{r.met ? 'Met' : 'Not met'}</strong><span className="text-base13 text-body min-w-0 break-words">{r.text}</span></div>
             <div className="text-chip num text-body break-words">Now: {r.values}</div>
+            {'last_met' in r && <div className="flex flex-wrap gap-x-4 gap-y-1 text-chip text-muted num">
+              <span>Last met <strong className="text-body">{r.last_met ?? 'No match in loaded history'}</strong></span>
+              {r.active_since && r.active_since !== r.last_met && <span>{r.met ? 'Active since' : 'Streak began'} {r.limited_history ? 'on or before ' : ''}{r.active_since}</span>}
+            </div>}
             {r.at_entry != null && <div className="text-chip num text-muted break-words">At entry: {r.at_entry}{r.met_at_entry != null ? ` (${r.met_at_entry ? 'true' : 'false'} then)` : ''}</div>}
             {r.tracker && <div className="text-chip text-muted break-words">{r.tracker.note}</div>}
-            {r.worked?.length > 0 && <details><summary className="cursor-pointer text-chip text-primary">Show the working</summary>
+            {r.worked?.length > 0 && <details className="border-t border-line pt-2"><summary className="cursor-pointer text-chip text-primary py-1">Show the working</summary>
               <ol className="pl-4 mt-1 grid gap-0.5 text-chip">{r.worked.map((w: any, k: number) => <li key={k}>{w.text}{w.ok != null && <strong className={w.ok ? 'text-gain ml-1' : 'text-loss ml-1'}>{w.ok ? 'PASS' : 'FAIL'}</strong>}</li>)}</ol></details>}
           </li>))}
       </ul>
