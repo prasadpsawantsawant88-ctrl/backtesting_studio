@@ -76,7 +76,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path $env:STUDIO_DATA_DIR | Out-Null
           .\.venv\Scripts\python.exe -m pytest tests -q
   macos:
-    runs-on: macos-latest
+    runs-on: macos-15-intel    # arm64 hosted runners were not being assigned (capacity) on 28 Dec 2026
     timeout-minutes: 30
     env:
       NEXT_TELEMETRY_DISABLED: '1'
