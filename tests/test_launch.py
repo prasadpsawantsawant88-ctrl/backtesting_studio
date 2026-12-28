@@ -32,3 +32,17 @@ def test_damaged_pip_asks_for_a_rebuild(monkeypatch, tmp_path):
     with pytest.raises(SystemExit) as stop:
         launch.install_packages()
     assert stop.value.code == launch.REBUILD_ENV
+
+
+def test_retired_pages_are_set_aside(monkeypatch, tmp_path):
+    old = tmp_path / launch.RETIRED[0]
+    old.parent.mkdir(parents=True)
+    old.write_text("old")
+    monkeypatch.setattr(launch, "WEB", tmp_path)
+    launch.set_aside_retired()
+    launch.set_aside_retired()          # nothing left to do the second time
+    assert not old.exists() and old.with_name("page.tsx.old").read_text() == "old"
+
+
+def test_retired_pages_are_not_in_the_app():
+    assert not [n for n in launch.RETIRED if (launch.ROOT / "frontend" / n).exists()]
