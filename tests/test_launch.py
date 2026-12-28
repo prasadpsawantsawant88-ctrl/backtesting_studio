@@ -1,6 +1,8 @@
 import sqlite3
 from datetime import date, timedelta
 
+import pytest
+
 import launch
 
 
@@ -20,3 +22,13 @@ def test_health_identifies_the_app():
     from fastapi.testclient import TestClient
     from backend.main import app
     assert TestClient(app).get("/api/health").json() == {"app": "backtesting-studio"}
+
+
+def test_damaged_pip_asks_for_a_rebuild(monkeypatch, tmp_path):
+    (tmp_path / "requirements.txt").write_text("x")
+    monkeypatch.setattr(launch, "ROOT", tmp_path)
+    monkeypatch.setattr(launch.subprocess, "call", lambda *a, **k: 1)
+    monkeypatch.setattr(launch.subprocess, "check_call", lambda *a, **k: pytest.fail("must not install with a damaged pip"))
+    with pytest.raises(SystemExit) as stop:
+        launch.install_packages()
+    assert stop.value.code == launch.REBUILD_ENV

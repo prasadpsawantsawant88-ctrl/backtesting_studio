@@ -29,4 +29,13 @@ if not exist ".venv\Scripts\python.exe" (
 )
 rem ---- install, build if the code changed, back up the database, then run (see launch.py) ----
 ".venv\Scripts\python.exe" launch.py
+if not %errorlevel%==3 goto done
+
+rem ---- launch.py found a damaged environment: rebuild it once. It holds only packages, not your data ----
+echo Rebuilding the Python environment. This takes a few minutes.
+%PY% -m venv --clear .venv
+if errorlevel 1 ( echo Could not rebuild it. Delete the .venv folder and run this again. & pause & exit /b 1 )
+".venv\Scripts\python.exe" launch.py
+
+:done
 if errorlevel 1 pause
