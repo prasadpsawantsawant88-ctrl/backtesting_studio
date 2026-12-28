@@ -51,6 +51,25 @@ jobs:
             Get-Content first.log,first.err -Tail 40
             if (!$proc.HasExited) { taskkill /PID $proc.Id /T /F }
           }
+          # A half-upgraded pip must be repaired by start.bat itself
+          Set-Content .venv\Lib\site-packages\pip\_internal\cli\spinners.py "# damaged on purpose"
+          Remove-Item .venv\.requirements-hash
+          $third = Start-Process cmd.exe -ArgumentList "/d /c start.bat" -PassThru -RedirectStandardOutput repair.log -RedirectStandardError repair.err
+          try {
+            $ready = $false
+            for ($i=0; $i -lt 300; $i++) {
+              if ($third.HasExited) { throw "Repair launch exited before ready" }
+              try {
+                if ((Invoke-RestMethod "$url/api/health" -TimeoutSec 2).app -eq 'backtesting-studio') { $ready=$true; break }
+              } catch {}
+              Start-Sleep 2
+            }
+            if (!$ready) { throw 'Repair startup timeout' }
+            if (!(Select-String 'Rebuilding the Python environment' repair.log)) { throw 'Environment was not rebuilt' }
+          } finally {
+            Get-Content repair.log,repair.err -Tail 40
+            if (!$third.HasExited) { taskkill /PID $third.Id /T /F }
+          }
           .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
           if ($LASTEXITCODE) { throw 'Test dependencies failed' }
           $env:STUDIO_DATA_DIR = Join-Path $env:RUNNER_TEMP "studio-test-db"

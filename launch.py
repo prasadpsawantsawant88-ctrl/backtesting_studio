@@ -25,6 +25,7 @@ DB = ROOT / "backtesting_studio.db"
 BACKUPS = ROOT / "backups"
 PORTS = range(8000, 8011)
 KEEP_BACKUPS = 14
+REBUILD_ENV = 3    # exit code that asks start.bat to recreate .venv
 
 
 def digest(paths):
@@ -46,6 +47,9 @@ def install_packages():
     stamp, want = ROOT / ".venv" / ".requirements-hash", digest([ROOT / "requirements.txt"])
     if read(stamp) == want:
         return
+    if subprocess.call([sys.executable, "-m", "pip", "--version"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL):
+        print("The installer inside .venv is damaged.")
+        sys.exit(REBUILD_ENV)
     print("Installing Python packages (first run, or the list changed)...")
     subprocess.check_call([sys.executable, "-m", "pip", "install", "-r", str(ROOT / "requirements.txt")])
     stamp.parent.mkdir(exist_ok=True)
@@ -131,7 +135,7 @@ def main():
         install_packages()
         build_web()
     except subprocess.CalledProcessError as exc:
-        sys.exit(f"Setup failed ({exc}). Check your internet connection and run this again.")
+        sys.exit(f"Setup failed ({exc}). Read the error above. If it is about a download or connection, check your internet and run this again.")
     try:
         db = local_store.prepare(local_store.profile(), DB)
         os.environ["STUDIO_DATA_DIR"] = str(db.parent)
