@@ -2,32 +2,41 @@
 
 Test trading rules on historical prices, scan Indian equities for entry signals and review tracked positions after the market closes. Backtesting Studio runs on your computer and opens in your browser.
 
-**[Download ZIP for Windows](https://github.com/prasadpsawantsawant88-ctrl/backtesting_studio/archive/refs/heads/main.zip)** · [Daily review](#daily-review) · [Top 100 scan](#top-100-scan) · [Backups](#updates-and-backups) · [Troubleshooting](#troubleshooting)
+**[Download ZIP for Windows, Mac or Linux](https://github.com/prasadpsawantsawant88-ctrl/backtesting_studio/archive/refs/heads/main.zip)** · [Quick start](#quick-start) · [Daily review](#daily-review) · [Top 100 scan](#top-100-scan) · [Backups](#updates-and-backups) · [Troubleshooting](#troubleshooting)
 
 > [!IMPORTANT]
 > The app has no broker connection and places no orders. A signal means a rule was met. A position appears in your records only when you enter it. Historical performance cannot predict future returns.
 
-## Start on Windows
+## Quick start
 
-1. Install [Python 3.11 or newer](https://www.python.org/downloads/) and [Node.js LTS](https://nodejs.org/). Select **Add python.exe to PATH** during Python setup.
-2. Download the ZIP above and choose **Extract All**. If you already have a database, read [Updates and backups](#updates-and-backups) before launching.
-3. Open the extracted folder and double-click **`start.bat`**. The first run needs internet to install dependencies and build the interface. Allow a few minutes.
-4. Keep the terminal window open while using the app. The browser opens automatically. Close the terminal window to stop the server.
+Download the **whole project ZIP** and extract it. The same download works on all three platforms. The launcher files need the rest of the project alongside them.
 
-On subsequent visits, double-click `start.bat` again. The launcher reuses the installed dependencies and build when possible. No cloud deployment or account is required.
+| Platform | Start the app | Where to find it |
+|---|---|---|
+| Windows | Double-click **`start.bat`** | File Explorer → extracted folder |
+| macOS | Double-click **`start.command`** | Finder → extracted folder |
+| Linux | Run **`bash start.sh`** | Terminal in the extracted folder |
 
-<details>
-<summary>macOS and Linux</summary>
+### First launch
 
-1. Install [Python 3.11 or newer](https://www.python.org/downloads/) and [Node.js LTS](https://nodejs.org/). The Python that ships with macOS is usually too old.
-2. Download the ZIP, unzip it, and on macOS double-click `start.command`. Keep the Terminal window open while you use the app.
-3. The first time, macOS may block the file because it was downloaded. Open **System Settings > Privacy & Security** and choose **Open Anyway** (older macOS: right-click the file, then **Open**).
+1. Install [Python 3.11 or newer](https://www.python.org/downloads/) and [Node.js LTS](https://nodejs.org/). On Windows, select **Add python.exe to PATH**. On a Mac with Homebrew, you can use `brew install python node`.
+2. [Download the ZIP](https://github.com/prasadpsawantsawant88-ctrl/backtesting_studio/archive/refs/heads/main.zip) and extract it into a **new folder**. If you already have saved work, read [Updates and backups](#updates-and-backups) before opening the app.
+3. Use the launcher for your platform above. Stay connected to the internet while it installs packages and builds the interface. The first launch can take a few minutes.
+4. The app opens in your browser. Keep the terminal window open while you work. To stop the app, press **Ctrl+C** in that window.
 
-If double-clicking does nothing, open Terminal, type `cd ` (with a space), drag the project folder into the window, press Return, then run `bash start.sh`. Linux users run the same command.
+For your next session, use the same launcher. It reuses the installed packages and build when possible. No cloud deployment or account is required.
 
-Your database is kept in `~/.local/share/BacktestingStudio/LocalApp`, outside the project folder, so replacing the folder with a newer download keeps it. Do not copy `.venv` or `frontend/node_modules` between a Windows PC and a Mac.
+### If macOS blocks the first launch
 
-</details>
+If you trust the downloaded copy, open **System Settings → Privacy & Security** after trying to open `start.command`. Choose **Open Anyway** if offered and confirm. On older macOS versions, right-click the file in Finder and choose **Open**.
+
+If Finder reports a permissions error, open Terminal, type `cd` followed by a space, drag the extracted folder into Terminal and press Return. Run the following command, then double-click `start.command` again.
+
+```bash
+chmod +x start.command start.sh
+```
+
+You can also launch directly from that folder with `bash start.sh`.
 
 ## Daily review
 
@@ -69,6 +78,16 @@ Check the **bar date** before acting. A signal marked **Reconstructed** was foun
 4. **Inspect the evidence.** Compare CAGR, drawdown, Sharpe ratio and trade count. **Low sample** flags 0–4 trades. Use the minimum-trades filter to narrow results. Testing today’s constituents over earlier dates can introduce survivorship bias.
 5. **Save or track.** Saving keeps reusable rules in the library. To get dashboard updates, start tracking the company and strategy. Choose **watch only** if you have no position.
 
+### Find recent entries
+
+Use **Entry rules first met** to filter by **Today**, **Yesterday** or **Last 7 days**. These are calendar days in India (IST), including today in the seven-day window.
+
+- **Active since** shows when the current uninterrupted match began. **Scan bar** shows the date the scan evaluated.
+- **Already active** means the first available bar matched. The exact start may be earlier.
+- **Date unavailable** on an older scan means you need to rerun it to calculate the dates.
+
+For example, if a rule first matched on Friday and stayed true on Monday, Monday’s scan shows Friday under **Active since**. On the tracked strategy’s entry card, **Last met** shows Monday. If the rule stops matching on Tuesday, **Last met** still shows Monday.
+
 A match describes the entry condition on the scan date. The return figures describe the historical test. Open the underlying run to inspect individual trades or export the table to CSV or Excel.
 
 > [!NOTE]
@@ -87,8 +106,17 @@ Portfolio uses **average cost** and recorded fees. It excludes paper trades and 
 > [!TIP]
 > Before updating, close the running app and keep a separate copy of your existing database. Keep the old folder until you have checked your history.
 
-- **Upgrading from an older Windows installation** — If the old folder contains `backtesting_studio.db`, copy it beside the new `start.bat` before first launch. The launcher copies it into the local profile only if that profile has no database.
-- **Already using the local profile** — Updates reuse `%LOCALAPPDATA%\BacktestingStudio\LocalApp\backtesting_studio.db`. An existing profile takes precedence over a database beside the launcher.
+Extract the new ZIP into a fresh folder. On the same computer and user account, the launcher reuses the existing local database. The default locations are listed below.
+
+| Platform | Database folder |
+|---|---|
+| Windows | `%LOCALAPPDATA%\BacktestingStudio\LocalApp` |
+| macOS and Linux | `~/.local/share/BacktestingStudio/LocalApp` |
+
+On Windows, paste the path into File Explorer’s address bar. On a Mac, press **Shift+Command+G** in Finder and paste the path.
+
+If your older installation has `backtesting_studio.db` in the project folder, copy it beside the new launcher **before the first launch**. The launcher imports it only if there is no existing profile database. Keep the original until you confirm your saved work is visible. Let each machine build its own `.venv` and `frontend/node_modules`.
+
 - **Create a backup** — Open **Settings → Backups**. The launcher keeps 14 daily snapshots. Manual backups and recovery copies are separate.
 - **Restore** — Select a backup, queue the restore and restart the app. You can cancel before restarting. To undo a restore, select the recovery copy made just before it and restart again.
 
@@ -116,7 +144,9 @@ Include enough earlier bars for the longest indicator to warm up. For symbols wi
 
 | Symptom | What to do |
 |---|---|
-| Python or Node.js cannot be found | Check `python --version` and `node --version` in a new terminal. Reopen the launcher after installing dependencies. |
+| Python or Node.js cannot be found | Check `python --version` on Windows or `python3 --version` on Mac and Linux. Check `node --version` on all platforms. Reopen the launcher after installing dependencies. |
+| A `pip` import error mentions `open_rich_spinner` | The launcher attempts one automatic repair of the project’s Python environment. If it still fails, close the app, rename the project’s `.venv` folder to `.venv-old` and relaunch. |
+| The build reports a missing `clock` export in `universe/run/page.tsx` | An older file may have survived an update. The current launcher moves that file aside. If the error persists, extract a fresh ZIP into a new folder. |
 | The browser did not open | Use the local address printed in the launcher window. The port can change if another app uses it. |
 | History looks empty after updating | Check the profile path above and preserve both databases. Copying a file beside the launcher cannot replace an existing profile. |
 | Some scan results are missing | Inspect failed companies and their error messages. If Yahoo limited requests, wait before retrying or supply CSV data. |
@@ -196,6 +226,6 @@ npm run build
 
 For hot reload, run `python -m uvicorn backend.main:app --reload --port 8000` from the repository root and `npm run dev` from `frontend/` in a second terminal. Open [localhost:3000](http://localhost:3000). The frontend proxies API requests to port 8000.
 
-See the [Windows launcher workflow](.github/workflows/windows-local.yml) for automated startup and regression checks.
+See the [Windows and macOS launcher workflow](.github/workflows/windows-local.yml) for automated startup and regression checks.
 
 </details>
